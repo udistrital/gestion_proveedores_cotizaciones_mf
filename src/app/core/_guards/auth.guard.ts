@@ -10,14 +10,7 @@ export class AuthGuard implements CanActivate {
 
   canActivate(route: ActivatedRouteSnapshot, state: RouterStateSnapshot) {
     const menuInfo = localStorage.getItem('menu');
-    let menuPermisos: unknown = null;
-    if (menuInfo) {
-      try {
-        menuPermisos = JSON.parse(atob(menuInfo));
-      } catch {
-        return false;
-      }
-    }
+    const menuPermisos = menuInfo ? JSON.parse(atob(menuInfo)) : null;
     const fullUrl = window.location.href;
     const url = new URL(fullUrl);
     const path = url.pathname;
@@ -25,7 +18,7 @@ export class AuthGuard implements CanActivate {
     // Obtener parámetros de la ruta
     const params = route.params;
 
-    if (Array.isArray(menuPermisos)) {
+    if (menuPermisos != null) {
       // Pasar tanto la URL como los parámetros a la función de verificación
       if (checkUrlExists(menuPermisos, path, params)) {
         return true;
@@ -45,10 +38,7 @@ export class AuthGuard implements CanActivate {
 function checkUrlExists(menuItems: any, targetUrl: string, params: any) {
   return menuItems.some((item: any) => {
     // Verificar la URL y los parámetros
-    if (
-      normalizarRutaMenu(item.Url) === normalizarRutaMenu(targetUrl)
-      && checkParams(item.Params, params)
-    ) {
+    if (item.Url === targetUrl && checkParams(item.Params, params)) {
       return true;
     }
     if (item.Opciones && item.Opciones.length > 0) {
@@ -56,36 +46,6 @@ function checkUrlExists(menuItems: any, targetUrl: string, params: any) {
     }
     return false;
   });
-}
-
-function normalizarRutaMenu(url: unknown): string | null {
-  if (typeof url !== "string" || !url.trim()) {
-    return null;
-  }
-
-  let pathname: string;
-  try {
-    pathname = new URL(url.trim(), window.location.origin).pathname;
-  } catch {
-    return null;
-  }
-
-  const prefijo = "/gestion-proveedor";
-  if (pathname === prefijo) {
-    pathname = "/";
-  } else if (pathname.startsWith(`${prefijo}/`)) {
-    pathname = pathname.slice(prefijo.length);
-  }
-
-  if (!pathname.startsWith("/")) {
-    pathname = `/${pathname}`;
-  }
-  pathname = pathname.replace(/\/+/g, "/");
-  if (pathname.length > 1) {
-    pathname = pathname.replace(/\/+$/, "");
-  }
-
-  return pathname;
 }
 
 // Verificar los parámetros de la ruta
