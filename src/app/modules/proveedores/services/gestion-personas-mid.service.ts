@@ -23,6 +23,8 @@ import {
   ProveedorJuridicoMidRequest,
   ProveedorMidMaterializado,
   ProveedorNaturalMidRequest,
+  RegistroCaracterizacionJuridicaMid,
+  RegistroCaracterizacionNaturalMid,
   RespuestaMid,
 } from "./gestion-personas-mid.models";
 
@@ -847,6 +849,126 @@ export class GestionPersonasMidService {
       .pipe(map(interpretarRespuestaHttpMid)));
   }
 
+  registrarCaracterizacionNatural(
+    payload: RegistroCaracterizacionNaturalMid,
+  ): Observable<RespuestaMid> {
+    return defer(() => this.http
+      .post<unknown>(
+        `${this.urlBaseConfigurada()}/proveedores/natural/caracterizacion`,
+        payload,
+        { observe: "response" as const },
+      )
+      .pipe(map(interpretarRespuestaHttpMid)));
+  }
+
+  actualizarCaracterizacionNatural(
+    terceroId: number,
+    payload: RegistroCaracterizacionNaturalMid,
+  ): Observable<RespuestaMid> {
+    return defer(() => this.http
+      .put<unknown>(
+        `${this.urlBaseConfigurada()}/proveedores/natural/caracterizacion/${this.validarTerceroId(terceroId)}`,
+        payload,
+        { observe: "response" as const },
+      )
+      .pipe(map(interpretarRespuestaHttpMid)));
+  }
+
+  actualizarCaracterizacionNaturalPorProveedor(
+    proveedorId: number,
+    payload: RegistroCaracterizacionNaturalMid,
+  ): Observable<RespuestaMid> {
+    return defer(() => this.http
+      .put<unknown>(
+        `${this.urlBaseConfigurada()}/proveedores/natural/caracterizacion/proveedor/${this.validarIdPositivo(proveedorId, "ProveedorId")}`,
+        payload,
+        { observe: "response" as const },
+      )
+      .pipe(map(interpretarRespuestaHttpMid)));
+  }
+
+  registrarCaracterizacionJuridica(
+    payload: RegistroCaracterizacionJuridicaMid,
+  ): Observable<RespuestaMid> {
+    return defer(() => this.http
+      .post<unknown>(
+        `${this.urlBaseConfigurada()}/proveedores/juridica/caracterizacion`,
+        payload,
+        { observe: "response" as const },
+      )
+      .pipe(map(interpretarRespuestaHttpMid)));
+  }
+
+  actualizarCaracterizacionJuridica(
+    terceroId: number,
+    payload: RegistroCaracterizacionJuridicaMid,
+  ): Observable<RespuestaMid> {
+    return defer(() => this.http
+      .put<unknown>(
+        `${this.urlBaseConfigurada()}/proveedores/juridica/caracterizacion/${this.validarTerceroId(terceroId)}`,
+        payload,
+        { observe: "response" as const },
+      )
+      .pipe(map(interpretarRespuestaHttpMid)));
+  }
+
+  actualizarCaracterizacionJuridicaPorProveedor(
+    proveedorId: number,
+    payload: RegistroCaracterizacionJuridicaMid,
+  ): Observable<RespuestaMid> {
+    return defer(() => this.http
+      .put<unknown>(
+        `${this.urlBaseConfigurada()}/proveedores/juridica/caracterizacion/proveedor/${this.validarIdPositivo(proveedorId, "ProveedorId")}`,
+        payload,
+        { observe: "response" as const },
+      )
+      .pipe(map(interpretarRespuestaHttpMid)));
+  }
+
+  consultarPorDocumento(
+    tipoDocumentoId: number,
+    numero: string,
+  ): Observable<RespuestaMid> {
+    return defer(() => {
+      const tipo = this.validarIdPositivo(tipoDocumentoId, "TipoDocumentoId");
+      const documento = numero.trim();
+      if (!documento) {
+        throw new GestionPersonasMidProtocolError(
+          "El número de documento es obligatorio.",
+        );
+      }
+      return this.http
+        .post<unknown>(
+          `${this.urlBaseConfigurada()}/proveedores/consulta`,
+          {
+            TipoDocumentoId: tipo,
+            Numero: documento,
+            Fields: [
+              "TerceroId",
+              "TipoProveedor",
+              "Proveedor",
+              "DatosBasicos",
+              "DatosIdentificacion",
+              "ProveedorNatural",
+              "ProveedorJuridico",
+              "Representacion",
+              "Representante",
+              "InfoComplementariaTercero",
+              "PerfilProveedor",
+              "Contacto",
+              "ContactoPago",
+              "ActividadEconomicaProveedor",
+              "DescripcionPortafolio",
+              "Consentimiento",
+              "Avance",
+            ],
+          },
+          { observe: "response" as const },
+        )
+        .pipe(map(interpretarRespuestaHttpMid));
+    });
+  }
+
   consultarPorTercero(terceroId: number): Observable<RespuestaMid> {
     return defer(() => {
       const request: ConsultaProveedorTerceroMidRequest = {
@@ -859,9 +981,16 @@ export class GestionPersonasMidService {
           "DatosIdentificacion",
           "ProveedorNatural",
           "ProveedorJuridico",
+          "Representacion",
+          "Representante",
+          "InfoComplementariaTercero",
+          "PerfilProveedor",
           "Contacto",
+          "ContactoPago",
           "ActividadEconomicaProveedor",
           "DescripcionPortafolio",
+          "Consentimiento",
+          "Avance",
         ],
       };
       return this.http
@@ -1018,12 +1147,16 @@ export class GestionPersonasMidService {
   }
 
   private validarTerceroId(terceroId: number): number {
-    if (!Number.isSafeInteger(terceroId) || terceroId <= 0) {
+    return this.validarIdPositivo(terceroId, "TerceroId");
+  }
+
+  private validarIdPositivo(id: number, campo: string): number {
+    if (!Number.isSafeInteger(id) || id <= 0) {
       throw new GestionPersonasMidProtocolError(
-        "El TerceroId debe ser un entero positivo seguro.",
+        `${campo} debe ser un entero positivo seguro.`,
       );
     }
-    return terceroId;
+    return id;
   }
 
   private resolverTipoProveedorId(

@@ -58,6 +58,10 @@ export class RegistroPersonaJuridicaPaso1Component {
     return this.catalogos?.regimenContributivo ?? this.sinOpciones;
   }
 
+  get opcionesTipoConformacionLegal(): OpcionCatalogo[] {
+    return this.catalogos?.tipoConformacionLegal ?? this.sinOpciones;
+  }
+
   get opcionesTipoVia(): OpcionCatalogo[] {
     return this.catalogos?.tipoVia ?? this.sinOpciones;
   }
@@ -69,6 +73,12 @@ export class RegistroPersonaJuridicaPaso1Component {
   readonly opcionesSiNo: Opcion<boolean>[] = [
     { label: 'Sí', value: true },
     { label: 'No', value: false },
+  ];
+
+  readonly opcionesCalidadGranContribuyente: Opcion<string>[] = [
+    { label: 'No', value: 'NO' },
+    { label: 'Sí calificado', value: 'SI_CALIFICADO' },
+    { label: 'Autorretenedor', value: 'AUTORRETENEDOR' },
   ];
 
   /** true cuando los dos NIT coinciden y no están vacíos. */

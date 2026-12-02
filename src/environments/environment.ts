@@ -4,7 +4,7 @@ export const environment = {
   AUTENTICACION_MID_SERVICE:
     "https://autenticacion.portaloas.udistrital.edu.co/apioas/autenticacion_mid/v1/",
   GESTION_PERSONAS_MID_SERVICE: "http://localhost:8080/v1",
-  GESTION_PROVEEDORES_CRUD_SERVICE: "http://localhost:8082",
+  GESTION_PROVEEDORES_CRUD_SERVICE: "http://localhost:8081",
   MID_TIPO_CONTRIBUYENTE_NATURAL: 1,
   MID_TIPO_CONTRIBUYENTE_JURIDICA: 2,
   MID_TIPO_DOCUMENTO_NIT: 7,

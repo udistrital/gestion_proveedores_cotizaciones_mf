@@ -13,9 +13,20 @@ export class UserService {
   public getPersonaId(): Promise<number> {
     return new Promise((resolve, reject) => {
       const strcryptedId = localStorage.getItem("persona_id");
-      const strId = decrypt(strcryptedId);
-      if (strId) {
-        resolve(parseInt(strId, 10));
+      if (!strcryptedId) {
+        reject(new Error("No id found"));
+        return;
+      }
+      let strId: unknown;
+      try {
+        strId = decrypt(strcryptedId);
+      } catch {
+        reject(new Error("No id found"));
+        return;
+      }
+      const id = Number.parseInt(String(strId), 10);
+      if (Number.isSafeInteger(id) && id > 0) {
+        resolve(id);
       } else {
         reject(new Error("No id found"));
       }

@@ -5,6 +5,7 @@ import {
   forkJoin,
   map,
   Observable,
+  of,
   shareReplay,
   throwError,
 } from "rxjs";
@@ -14,6 +15,7 @@ import {
   descartarRegistrosVacios,
   ordenarOpcionesAlfabeticamente,
 } from "./registro-persona-juridica-paginacion";
+import { TIPOS_CONFORMACION_CUENTA } from "../../../services/gestion-personas-caracterizacion.mapper";
 
 interface GrupoInfoComplementaria {
   Id: number;
@@ -82,6 +84,7 @@ export const PREGUNTAS_BOOLEANAS_PERSONA_JURIDICA = {
 export interface CatalogosPersonaJuridica {
   procedencia: OpcionCatalogo[];
   tipoOrganizacion: OpcionCatalogo[];
+  tipoConformacionLegal: OpcionCatalogo[];
   tamanoEmpresa: OpcionCatalogo[];
   tipoCapital: OpcionCatalogo[];
   camaraComercio: OpcionCatalogo[];
@@ -96,6 +99,7 @@ export interface CatalogosPersonaJuridica {
   tiposCuentaBancaria: OpcionCatalogo[];
   tipoVia: OpcionCatalogo[];
   tipoInterior: OpcionCatalogo[];
+  canalesContacto: OpcionCatalogo[];
 }
 
 // Las vías e interiores se obtienen de Ubicaciones; el CIIU se carga aparte
@@ -226,6 +230,7 @@ export class RegistroPersonaJuridicaCatalogosService {
     return forkJoin({
       procedencia: complementaria("PROCEDENCIA"),
       tipoOrganizacion: complementaria("TIPO_ORG"),
+      tipoConformacionLegal: parametro("TIPO_CONFORMACION"),
       tamanoEmpresa: complementaria("TAMAÑO_EMPRESA"),
       tipoCapital: complementaria("TIPO_CAPITAL"),
       cargo: complementaria("Grupo_5"),
@@ -233,7 +238,8 @@ export class RegistroPersonaJuridicaCatalogosService {
       entidadesBancarias: parametro("EB"),
       tiposCuentaBancaria: parametro("TCB"),
       regimenContributivo: parametro("REG_CONT"),
-      tipoConformacion: parametro("TIPO_CONFORMACIÓN"),
+      tipoConformacion: this.opcionesConformacionCuenta(),
+      canalesContacto: parametro("MED_COMUNICACION"),
       // Catálogos que usa el formulario y que no figuran en PERSONA_JURIDICA_CONSUMO.md.
       responsabilidadFiscal: parametro("RESP_FIS"),
       tipoDeclaracion: parametro("TIP_DEC", { codigoArea: "IT" }),
@@ -247,6 +253,14 @@ export class RegistroPersonaJuridicaCatalogosService {
    * de respuesta bloquee los demás catálogos y permite mostrar el paso 4 en
    * cuanto esté listo.
    */
+  private opcionesConformacionCuenta(): Observable<OpcionCatalogo[]> {
+    return of(TIPOS_CONFORMACION_CUENTA.map((opcion) => ({
+      id: opcion.id,
+      nombre: opcion.nombre,
+      codigo: opcion.codigo,
+    })));
+  }
+
   obtenerCatalogoCiiu(): Observable<OpcionCatalogo[]> {
     const memo = new Map<string, Observable<RegistroCatalogo[]>>();
     const memorizar = (

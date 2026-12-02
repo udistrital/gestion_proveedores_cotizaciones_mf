@@ -54,6 +54,7 @@ export interface CatalogosPersonaNaturalPaso1 {
   discapacidad: OpcionNatural[];
   tiposVia: OpcionNatural[];
   tiposInterior: OpcionNatural[];
+  canalesContacto: OpcionNatural[];
 }
 
 export type CatalogosUbicacionesPaso1 = Pick<
@@ -98,6 +99,7 @@ export class RegistroPersonaNaturalCatalogosService {
       orientacionSexual: this.complementaria('ORIENTACION_SEXUAL'),
       estadoCivil: this.complementaria('Grupo_2'),
       discapacidad: this.complementaria('Grupo_1'),
+      canalesContacto: this.parametro('MED_COMUNICACION'),
     });
   }
 

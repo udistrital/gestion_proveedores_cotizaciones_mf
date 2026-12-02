@@ -20,6 +20,12 @@ import {
   TerceroMid,
 } from "./gestion-personas-mid.models";
 import { textoPlanoDesdeHtml } from "src/app/shared/utils/texto-plano";
+import {
+  aplicarConsultaCaracterizacionJuridica,
+  aplicarConsultaCaracterizacionNatural,
+  CatalogosCaracterizacionJuridica,
+  CatalogosCaracterizacionNatural,
+} from "./gestion-personas-caracterizacion.mapper";
 
 function registro(
   valor: unknown,
@@ -619,6 +625,7 @@ function actividadesNuevas(
 
 export function mapearConsultaPersonaNaturalMid(
   datos: ProveedorMidMaterializado,
+  catalogos?: CatalogosCaracterizacionNatural,
 ): Record<string, unknown> {
   const tercero = registroOpcional(datos["Tercero"], "Tercero") ?? {};
   const detalle = esModalidad(datos, "ProveedorNatural") ?? {};
@@ -743,17 +750,50 @@ export function mapearConsultaPersonaNaturalMid(
     actividadDeclaracion["actividadesCiiu"] = actividades;
   }
 
-  return {
+  const resultado: Record<string, unknown> = {
     identificacion,
     experiencia,
     tributario,
     afiliacionesFinanzas,
     actividadDeclaracion,
   };
+  if (catalogos) {
+    const extra = aplicarConsultaCaracterizacionNatural(datos, catalogos);
+    const extraIdentificacion = registroOpcional(extra["identificacion"], "identificacion") ?? {};
+    const extraCaracterizacion = registroOpcional(extra["caracterizacion"], "caracterizacion") ?? {};
+    const extraTributario = registroOpcional(extra["tributario"], "tributario") ?? {};
+    const extraResidencia = registroOpcional(extra["residencia"], "residencia") ?? {};
+    const extraContacto = registroOpcional(extra["contacto"], "contacto") ?? {};
+    const extraAfiliaciones = registroOpcional(
+      extra["afiliacionesFinanzas"],
+      "afiliacionesFinanzas",
+    ) ?? {};
+    const extraActividad = registroOpcional(
+      extra["actividadDeclaracion"],
+      "actividadDeclaracion",
+    ) ?? {};
+    const extraDocumentos = registroOpcional(extra["documentos"], "documentos") ?? {};
+    resultado["identificacion"] = { ...identificacion, ...extraIdentificacion };
+    resultado["caracterizacion"] = extraCaracterizacion;
+    resultado["tributario"] = { ...tributario, ...extraTributario };
+    resultado["residencia"] = extraResidencia;
+    resultado["contacto"] = extraContacto;
+    resultado["afiliacionesFinanzas"] = {
+      ...afiliacionesFinanzas,
+      ...extraAfiliaciones,
+    };
+    resultado["actividadDeclaracion"] = {
+      ...actividadDeclaracion,
+      ...extraActividad,
+    };
+    resultado["documentos"] = extraDocumentos;
+  }
+  return resultado;
 }
 
 export function mapearConsultaPersonaJuridicaMid(
   datos: ProveedorMidMaterializado,
+  catalogos?: CatalogosCaracterizacionJuridica,
 ): Record<string, unknown> {
   const tercero = registroOpcional(datos["Tercero"], "Tercero") ?? {};
   const detalle = esModalidad(datos, "ProveedorJuridico") ?? {};
@@ -827,6 +867,12 @@ export function mapearConsultaPersonaJuridicaMid(
     formulario["actividadesCiiu"] = actividades;
   }
 
+  if (catalogos) {
+    Object.assign(
+      formulario,
+      aplicarConsultaCaracterizacionJuridica(datos, catalogos),
+    );
+  }
   return formulario;
 }
 

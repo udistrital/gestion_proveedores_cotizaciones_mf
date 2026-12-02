@@ -19,6 +19,7 @@ import { ActivatedRoute, Router } from "@angular/router";
 import {
   asapScheduler,
   firstValueFrom,
+  from,
   Observable,
   of,
   Subject,
@@ -38,10 +39,8 @@ import {
 } from "./registro-persona-natural-catalogos.service";
 import {
   combinarProveedorMidMaterializado,
-  mapearActualizacionPersonaNaturalMid,
   mapearColeccionesConsultaProveedorMid,
   mapearConsultaPersonaNaturalMid,
-  mapearPersonaNaturalMid,
   normalizarConsultaProveedorPorTerceroMid,
   validarProveedorActivoCompatibleMid,
 } from "../../services/gestion-personas-mid.mapper";
@@ -71,6 +70,12 @@ import { textoPlanoDesdeHtml } from "src/app/shared/utils/texto-plano";
 import { ResumenRadicacionProveedor } from "./registro-persona-natural-exito/registro-persona-natural-exito.model";
 import { CIIU_PERSONA_NATURAL } from "./registro-persona-natural-paso-4/ciiu-persona-natural";
 import { ProveedoresCrudService } from "../../services/proveedores-crud.service";
+import {
+  CatalogosCaracterizacionNatural,
+  mapearCaracterizacionNaturalMid,
+} from "../../services/gestion-personas-caracterizacion.mapper";
+import { UserService } from "src/app/core/services/user.service";
+import { environment } from "src/environments/environment";
 
 export interface EstadoCatalogoNatural {
   cargando: boolean;
@@ -230,6 +235,7 @@ export class RegistroPersonaNaturalComponent implements OnInit {
   private readonly catalogosService = inject(RegistroPersonaNaturalCatalogosService);
   private readonly gestionPersonasMidService = inject(GestionPersonasMidService);
   private readonly proveedoresCrudService = inject(ProveedoresCrudService);
+  private readonly userService = inject(UserService);
 
   catalogosPaso1: CatalogosPersonaNaturalPaso1 | null = null;
   estadoPaso1: EstadoCatalogoNatural = { cargando: false, error: null };
@@ -278,6 +284,7 @@ export class RegistroPersonaNaturalComponent implements OnInit {
   private datosBasicosEsperadosMid?: unknown;
   private cuentaBancariaEsperadaMid?: CuentaBancariaMidRequest;
   private proveedorPersistido?: ProveedorMidMaterializado;
+  private datosConsultaMid?: ProveedorMidMaterializado;
   contactosMid: ContactoMid[] = [];
   cuentasBancariasMid: CuentaBancariaMid[] = [];
   documentosMid: DocumentoMid[] = [];
@@ -787,48 +794,108 @@ export class RegistroPersonaNaturalComponent implements OnInit {
       });
   }
 
+  private catalogosCaracterizacionNatural(): CatalogosCaracterizacionNatural {
+    const paso1 = this.catalogosPaso1;
+    const paso2 = this.catalogosPaso2;
+    return {
+      genero: paso1?.genero ?? [],
+      perfilRolPrincipal: paso1?.perfilRolPrincipal ?? [],
+      grupoEtnico: paso1?.grupoEtnico ?? [],
+      seReconoceComo: paso1?.seReconoceComo ?? [],
+      orientacionSexual: paso1?.orientacionSexual ?? [],
+      estadoCivil: paso1?.estadoCivil ?? [],
+      discapacidad: paso1?.discapacidad ?? [],
+      tiposVia: paso1?.tiposVia ?? [],
+      tiposInterior: paso1?.tiposInterior ?? [],
+      eps: paso2?.eps ?? [],
+      afp: paso2?.afp ?? [],
+      ccf: paso2?.ccf ?? [],
+      canalesContacto: paso1?.canalesContacto ?? [],
+    };
+  }
+
   private guardarDatosBasicosMid(avanzar: boolean): void {
-      if (this.esEdicionProveedor && !this.proveedorPersistido) {
-        this.cargarProveedorPersistidoParaActualizacion(avanzar);
-        return;
-      }
-      let solicitud: Observable<RespuestaMid>;
-      let operacion: "registro" | "actualizacion";
-      try {
-        if (this.esEdicionProveedor) {
-          if (this.terceroMidId === undefined) {
-            throw new Error("No se ejecutará el PUT sin un TerceroId resuelto.");
-          }
-          if (!this.proveedorPersistido) {
-            throw new Error("No se ejecutará el PUT sin recuperar la identificación original.");
-          }
-          const payload = mapearActualizacionDatosBasicosNaturalMid(
-            this.personaNaturalForm.getRawValue(),
-            this.proveedorPersistido,
+    if (this.terceroMidId === undefined) {
+      this.estadoMensaje = "No se pudo resolver el TerceroId de la sesión";
+      this.estadoDetalle =
+        "El core_mf no entregó persona_id. No se creó un tercero nuevo.";
+      return;
+    }
+    let solicitudDominio1: Observable<RespuestaMid>;
+    let operacion: "registro" | "actualizacion";
+    try {
+      if (this.terceroMidId !== undefined) {
+        if (!this.proveedorPersistido) {
+          throw new Error(
+            "No se ejecutará el PUT sin recuperar la identificación original.",
           );
-          solicitud = this.gestionPersonasMidService.actualizarDatosBasicosNatural(
-            this.terceroMidId,
-            payload,
-          );
-          this.datosBasicosEsperadosMid = payload;
-          operacion = "actualizacion";
-        } else {
-          const payload = mapearDatosBasicosNaturalMid(
-            this.personaNaturalForm.getRawValue(),
-          );
-          solicitud = this.gestionPersonasMidService.registrarDatosBasicosNatural(
-            payload,
-          );
-          this.datosBasicosEsperadosMid = payload;
-          operacion = "registro";
         }
-      } catch (error) {
-        const resultado = resumirErrorContratoMid(error, "registro");
-        this.estadoMensaje = resultado.mensaje;
-        this.estadoDetalle = resultado.detalle;
-        return;
+        const payload = mapearActualizacionDatosBasicosNaturalMid(
+          this.personaNaturalForm.getRawValue(),
+          this.proveedorPersistido,
+        );
+        solicitudDominio1 = this.gestionPersonasMidService.actualizarDatosBasicosNatural(
+          this.terceroMidId,
+          payload,
+        );
+        this.datosBasicosEsperadosMid = payload;
+        operacion = "actualizacion";
+      } else {
+        const payload = mapearDatosBasicosNaturalMid(
+          this.personaNaturalForm.getRawValue(),
+        );
+        solicitudDominio1 = this.gestionPersonasMidService.registrarDatosBasicosNatural(
+          payload,
+        );
+        this.datosBasicosEsperadosMid = payload;
+        operacion = "registro";
       }
-      this.enviarNucleoMid(solicitud, operacion, avanzar, 2);
+    } catch (error) {
+      const resultado = resumirErrorContratoMid(error, "registro");
+      this.estadoMensaje = resultado.mensaje;
+      this.estadoDetalle = resultado.detalle;
+      return;
+    }
+
+    const catalogos = this.catalogosCaracterizacionNatural();
+    const formulario = this.personaNaturalForm.getRawValue();
+    const solicitud = solicitudDominio1.pipe(
+      switchMap((respuestaDominio1) => {
+        const terceroId = respuestaDominio1.Data?.TerceroId;
+        if (
+          typeof terceroId !== "number"
+          || !Number.isSafeInteger(terceroId)
+          || terceroId <= 0
+        ) {
+          throw new Error(
+            "El dominio 1 no devolvió un TerceroId válido para la caracterización.",
+          );
+        }
+        this.terceroMidId = terceroId;
+        if (respuestaDominio1.Status === "206") {
+          this.registroParcial = true;
+        }
+        const payload = mapearCaracterizacionNaturalMid(
+          formulario,
+          catalogos,
+          "paso1",
+          terceroId,
+          this.proveedorPersistido,
+        );
+        operacion = this.proveedorMidId !== undefined
+          ? "actualizacion"
+          : "registro";
+        return this.proveedorMidId !== undefined
+          ? this.gestionPersonasMidService.actualizarCaracterizacionNatural(
+            terceroId,
+            payload,
+          )
+          : this.gestionPersonasMidService.registrarCaracterizacionNatural(
+            payload,
+          );
+      }),
+    );
+    this.enviarNucleoMid(solicitud, operacion, avanzar, 2);
   }
 
   private cargarProveedorPersistidoParaActualizacion(avanzar: boolean): void {
@@ -976,9 +1043,12 @@ export class RegistroPersonaNaturalComponent implements OnInit {
               ? "actualizacion"
               : "registro";
           try {
+            const cuentaUnica = cuentas.length === 1 ? cuentas[0]?.Id : undefined;
+            const cuentaIdForzada = this.cuentaBancariaEditandoId ?? cuentaUnica;
             const payload = mapearCuentaBancariaNaturalMid(
               this.personaNaturalForm.getRawValue(),
               terceroId,
+              cuentaIdForzada,
             );
             const cuentaEsperada = payload.CuentaBancaria[0];
             if (!cuentaEsperada) {
@@ -1038,12 +1108,35 @@ export class RegistroPersonaNaturalComponent implements OnInit {
               this.cuentaBancariaEditandoId = undefined;
             }
 
-            const solicitud = operacion === "actualizacion"
+            if (cuentaIdForzada !== undefined) {
+              cuentaEsperada.Id = cuentaIdForzada;
+              operacion = "actualizacion";
+              this.cuentaBancariaEditandoId = cuentaIdForzada;
+            }
+
+            const caracterizacion = mapearCaracterizacionNaturalMid(
+              this.personaNaturalForm.getRawValue(),
+              this.catalogosCaracterizacionNatural(),
+              "paso2",
+              terceroId,
+              this.proveedorPersistido,
+            );
+            const solicitudBanco = operacion === "actualizacion"
               ? this.gestionPersonasMidService.actualizarCuentaBancaria(
                 terceroId,
                 payload,
               )
               : this.gestionPersonasMidService.registrarCuentaBancaria(payload);
+            const solicitud = this.gestionPersonasMidService
+              .actualizarCaracterizacionNatural(terceroId, caracterizacion)
+              .pipe(
+                tap((respuesta) => {
+                  if (respuesta.Status === "206") {
+                    this.registroParcial = true;
+                  }
+                }),
+                switchMap(() => solicitudBanco),
+              );
             this.cuentaBancariaEsperadaMid = payload;
             this.enviarNucleoMid(solicitud, operacion, avanzar, 3);
           } catch (error) {
@@ -1077,7 +1170,7 @@ export class RegistroPersonaNaturalComponent implements OnInit {
           const resultado = resumirRespuestaContratoMid(
             respuesta,
             operacion,
-            siguientePaso === 3,
+            siguientePaso >= 2,
           );
           this.guardando = false;
           if (resultado.tipo !== "success") {
@@ -1108,6 +1201,12 @@ export class RegistroPersonaNaturalComponent implements OnInit {
           if (resultado.proveedorId !== undefined) {
             this.proveedorMidId = resultado.proveedorId;
             this.conservarProveedorActualEnRuta(resultado.proveedorId);
+          }
+          if (
+            resultado.terceroId !== undefined
+            && resultado.proveedorId !== undefined
+          ) {
+            this.refrescarProveedorPersistido(resultado.terceroId);
           }
           if (siguientePaso === 2 && operacion === "registro") {
             this.esEdicionProveedor = true;
@@ -1167,6 +1266,34 @@ export class RegistroPersonaNaturalComponent implements OnInit {
             this.respuestaPendienteReconciliacionMid = undefined;
             this.datosBasicosEsperadosMid = undefined;
             this.cuentaBancariaEsperadaMid = undefined;
+          }
+        },
+      });
+  }
+
+  private refrescarProveedorPersistido(terceroId: number): void {
+    this.gestionPersonasMidService
+      .consultarPorTercero(terceroId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (respuesta) => {
+          if (!respuesta.Success || !respuesta.Data) {
+            return;
+          }
+          try {
+            const proveedor =
+              normalizarConsultaProveedorPorTerceroMid(respuesta.Data);
+            const colecciones = mapearColeccionesConsultaProveedorMid(proveedor);
+            this.proveedorPersistido = proveedor;
+            this.contactosMid = colecciones.contactos;
+            this.cuentasBancariasMid = colecciones.cuentasBancarias;
+            this.documentosMid = colecciones.documentos;
+            this.cuentaBancariaEditandoId =
+              colecciones.cuentasBancarias.length === 1
+                ? colecciones.cuentasBancarias[0]?.Id
+                : this.cuentaBancariaEditandoId;
+          } catch {
+            // La recarga es auxiliar; no debe afectar el guardado confirmado.
           }
         },
       });
@@ -1278,6 +1405,7 @@ export class RegistroPersonaNaturalComponent implements OnInit {
             this.ubicacionesPaso1Error = false;
             combinar(catalogos);
             this.cargarGeografiaInicial(catalogos.paises);
+            this.reaplicarConsultaMid();
             terminar();
           },
           error: () => {
@@ -1305,6 +1433,7 @@ export class RegistroPersonaNaturalComponent implements OnInit {
             this.tercerosPaso1Cargados = true;
             combinar(catalogos);
             this.sincronizarValidadoresCondicionales();
+            this.reaplicarConsultaMid();
             terminar();
           },
           error: () => {
@@ -1324,7 +1453,7 @@ export class RegistroPersonaNaturalComponent implements OnInit {
       tiposDocumento: [], paises: [], genero: [], perfilRolPrincipal: [],
       grupoEtnico: [], seReconoceComo: [], orientacionSexual: [],
       estadoCivil: [], discapacidad: [],
-      tiposVia: [], tiposInterior: [],
+      tiposVia: [], tiposInterior: [], canalesContacto: [],
     };
   }
 
@@ -1340,6 +1469,7 @@ export class RegistroPersonaNaturalComponent implements OnInit {
         next: (catalogos) => {
           this.catalogosPaso2 = catalogos;
           this.estadoPaso2 = { cargando: false, error: null };
+          this.reaplicarConsultaMid();
         },
         error: () => {
           this.estadoPaso2 = {
@@ -1535,10 +1665,14 @@ export class RegistroPersonaNaturalComponent implements OnInit {
   }
 
   private aplicarConsultaPersonaNatural(datos: ProveedorMidMaterializado): void {
+    this.datosConsultaMid = datos;
     this.solicitudGeografiaExpedicion++;
     this.ciudadExpedicionPendiente = undefined;
     this.errorPrecargaCiudadExpedicion = undefined;
-    const formulario = mapearConsultaPersonaNaturalMid(datos);
+    const formulario = mapearConsultaPersonaNaturalMid(
+      datos,
+      this.catalogosCaracterizacionNatural(),
+    );
     const identificacion = formulario["identificacion"];
     const ciudadExpedicion =
       identificacion !== null
@@ -1568,6 +1702,28 @@ export class RegistroPersonaNaturalComponent implements OnInit {
       this.reportarErrorGeografiaExpedicion(
         "La consulta no devolvió un Id válido de ciudad de expedición.",
       );
+    }
+    const departamentoResidencia = this.personaNaturalForm.get(
+      "residencia.departamentoResidencia",
+    )?.value;
+    if (
+      typeof departamentoResidencia === "number"
+      && Number.isSafeInteger(departamentoResidencia)
+      && departamentoResidencia > 0
+    ) {
+      this.enlaces.ciudadesResidencia.entrada.next({
+        id: departamentoResidencia,
+        limpiar: false,
+      });
+    }
+    const colombia = this.catalogosPaso1?.paises.find(
+      (pais) => this.normalizar(pais.nombre) === "colombia",
+    );
+    if (colombia) {
+      this.enlaces.departamentosResidencia.entrada.next({
+        id: colombia.id,
+        limpiar: false,
+      });
     }
   }
 
@@ -1647,8 +1803,167 @@ export class RegistroPersonaNaturalComponent implements OnInit {
     };
   }
 
+  private normalizarTerceroConsulta(
+    datos: ProveedorMidMaterializado,
+  ): ProveedorMidMaterializado {
+    const terceroId = Number(datos["TerceroId"]);
+    const datosBasicos = datos["DatosBasicos"];
+    const identificaciones = datos["DatosIdentificacion"];
+    return {
+      ...datos,
+      TerceroId: Number.isSafeInteger(terceroId) && terceroId > 0
+        ? terceroId
+        : datos["TerceroId"],
+      Tercero: {
+        ...(typeof datosBasicos === "object" && datosBasicos !== null
+          && !Array.isArray(datosBasicos)
+          ? datosBasicos as Record<string, unknown>
+          : {}),
+        DatosIdentificacion: Array.isArray(identificaciones)
+          ? identificaciones
+          : [],
+      },
+    };
+  }
+
+  private tipoContribuyenteConsulta(
+    datos: ProveedorMidMaterializado,
+  ): number | undefined {
+    const datosBasicos = datos["DatosBasicos"];
+    if (
+      typeof datosBasicos !== "object"
+      || datosBasicos === null
+      || Array.isArray(datosBasicos)
+    ) {
+      return undefined;
+    }
+    const tipo = (datosBasicos as Record<string, unknown>)["TipoContribuyenteId"];
+    if (typeof tipo === "number" && Number.isSafeInteger(tipo)) {
+      return tipo;
+    }
+    if (
+      typeof tipo === "object"
+      && tipo !== null
+      && !Array.isArray(tipo)
+    ) {
+      const id = (tipo as Record<string, unknown>)["Id"];
+      return typeof id === "number" && Number.isSafeInteger(id) ? id : undefined;
+    }
+    return undefined;
+  }
+
+  private cargarContextoPersona(): void {
+    if (this.route.snapshot.queryParamMap.get("id") !== null) {
+      return;
+    }
+    this.guardando = true;
+    this.estadoMensaje = "Resolviendo el TerceroId de la sesión";
+    this.estadoDetalle =
+      "Leyendo persona_id del core_mf y consultando el proveedor en el MID.";
+    from(this.userService.getPersonaId())
+      .pipe(
+        switchMap((terceroId) => {
+          if (!Number.isSafeInteger(terceroId) || terceroId <= 0) {
+            throw new Error(
+              "El core_mf no entregó un persona_id válido para el proveedor.",
+            );
+          }
+          this.terceroMidId = terceroId;
+          return this.gestionPersonasMidService.consultarPorTercero(terceroId);
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (respuesta) => {
+          this.guardando = false;
+          if (!respuesta.Success || !respuesta.Data) {
+            this.estadoMensaje = "No se pudo cargar la identidad de la sesión";
+            this.estadoDetalle = respuesta.Message
+              || "El MID no devolvió los datos del tercero.";
+            return;
+          }
+          const terceroId = this.terceroMidId;
+          if (
+            terceroId === undefined
+            || respuesta.Data.TerceroId !== terceroId
+          ) {
+            this.estadoMensaje = "El TerceroId de la sesión no coincide";
+            this.estadoDetalle =
+              "El MID devolvió un TerceroId distinto al persona_id del core_mf.";
+            return;
+          }
+          const proveedor = respuesta.Data["Proveedor"];
+          if (
+            typeof proveedor === "object"
+            && proveedor !== null
+            && !Array.isArray(proveedor)
+          ) {
+            const validacion = validarProveedorActivoCompatibleMid(
+              respuesta,
+              terceroId,
+              "NATURAL",
+            );
+            if (!validacion.valido) {
+              this.estadoMensaje = "No se pudo confirmar el proveedor activo";
+              this.estadoDetalle = validacion.detalle;
+              return;
+            }
+            this.proveedorMidId = validacion.proveedorId;
+            this.proveedorPersistido =
+              normalizarConsultaProveedorPorTerceroMid(respuesta.Data);
+            const colecciones = mapearColeccionesConsultaProveedorMid(
+              this.proveedorPersistido,
+            );
+            this.contactosMid = colecciones.contactos;
+            this.cuentasBancariasMid = colecciones.cuentasBancarias;
+            this.cuentaBancariaEditandoId =
+              colecciones.cuentasBancarias.length === 1
+                ? colecciones.cuentasBancarias[0]?.Id
+                : undefined;
+            this.documentosMid = colecciones.documentos;
+            this.aplicarConsultaPersonaNatural(this.proveedorPersistido);
+            this.esEdicionProveedor = true;
+            this.registroParcial = true;
+            this.estadoMensaje = "Información de la sesión recuperada";
+            this.estadoDetalle =
+              `ProveedorId: ${this.proveedorMidId}. TerceroId: ${terceroId}.`;
+            return;
+          }
+          const tipoContribuyente = this.tipoContribuyenteConsulta(respuesta.Data);
+          if (
+            tipoContribuyente !== undefined
+            && tipoContribuyente !== environment.MID_TIPO_CONTRIBUYENTE_NATURAL
+          ) {
+            this.estadoMensaje = "El TerceroId de la sesión no es una persona natural";
+            this.estadoDetalle =
+              "El core_mf entregó un tercero con otro tipo de contribuyente. No se modificó ningún registro.";
+            return;
+          }
+          this.proveedorPersistido = this.normalizarTerceroConsulta(respuesta.Data);
+          this.aplicarConsultaPersonaNatural(this.proveedorPersistido);
+          this.esEdicionProveedor = true;
+          this.estadoMensaje = "Identidad de la sesión cargada";
+          this.estadoDetalle =
+            "El tercero existe, pero aún no tiene proveedor. Complete la caracterización para crearlo.";
+        },
+        error: (error: unknown) => {
+          this.guardando = false;
+          const resultado = resumirErrorMid(error, "consulta");
+          this.estadoMensaje = "No se pudo leer la identidad de la sesión";
+          this.estadoDetalle = `${resultado.detalle} No se envió ninguna escritura.`;
+        },
+      });
+  }
+
+  private reaplicarConsultaMid(): void {
+    if (this.datosConsultaMid) {
+      this.aplicarConsultaPersonaNatural(this.datosConsultaMid);
+    }
+  }
+
   ngOnInit(): void {
     this.cargarProveedorPorIdDeRuta();
+    this.cargarContextoPersona();
     this.cargarCatalogosPaso1();
     this.cargarCatalogosPaso2();
     this.cargarCatalogoCiiu();
@@ -1863,23 +2178,74 @@ export class RegistroPersonaNaturalComponent implements OnInit {
     this.guardarPasoActual(false);
   }
 
-  private valoresModificados(
-    nombreGrupo: string,
-    campos: readonly string[],
-  ): Record<string, unknown> {
-    const grupo = this.personaNaturalForm.get(nombreGrupo);
-    if (!(grupo instanceof FormGroup)) {
-      return {};
+  private guardarActividadDeclaracionMid(): void {
+    const terceroId = this.terceroMidId;
+    if (terceroId === undefined) {
+      this.estadoMensaje = "No se puede guardar la actividad";
+      this.estadoDetalle =
+        "No se dispone de un TerceroId de la sesión. No se envió la actividad.";
+      return;
     }
-
-    const cambios: Record<string, unknown> = {};
-    for (const campo of campos) {
-      const control = grupo.get(campo);
-      if (control?.dirty) {
-        cambios[campo] = control.value;
-      }
+    let payload;
+    try {
+      payload = mapearCaracterizacionNaturalMid(
+        this.personaNaturalForm.getRawValue(),
+        this.catalogosCaracterizacionNatural(),
+        "paso4",
+        terceroId,
+        this.proveedorPersistido,
+      );
+    } catch (error) {
+      const resultado = resumirErrorContratoMid(error, "actualizacion");
+      this.estadoMensaje = resultado.mensaje;
+      this.estadoDetalle = resultado.detalle;
+      return;
     }
-    return cambios;
+    this.guardando = true;
+    this.estadoMensaje = "Guardando actividad y declaración";
+    this.estadoDetalle = "Enviando el paso 4 al MID.";
+    this.gestionPersonasMidService
+      .actualizarCaracterizacionNatural(terceroId, payload)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (respuesta) => {
+          this.guardando = false;
+          const resultado = resumirRespuestaContratoMid(
+            respuesta,
+            "actualizacion",
+            false,
+          );
+          this.proveedorMidId = resultado.proveedorId ?? this.proveedorMidId;
+          if (this.proveedorMidId !== undefined) {
+            this.conservarProveedorActualEnRuta(this.proveedorMidId);
+          }
+          if (resultado.tipo === "rejected" || resultado.tipo === "error") {
+            this.estadoMensaje = resultado.mensaje;
+            this.estadoDetalle = resultado.detalle;
+            return;
+          }
+          if (resultado.tipo === "indeterminate") {
+            this.envioIndeterminado = true;
+            this.estadoMensaje = resultado.mensaje;
+            this.estadoDetalle = resultado.detalle;
+            return;
+          }
+          this.registroParcial = this.registroParcial
+            || resultado.tipo === "partial";
+          this.hayCambiosPendientes = false;
+          this.estadoMensaje = "Registro enviado al MID";
+          this.estadoDetalle = resultado.detalle;
+          this.refrescarProveedorPersistido(terceroId);
+          this.prepararConstancia(resultado);
+        },
+        error: (error: unknown) => {
+          this.guardando = false;
+          const resultado = resumirErrorContratoMid(error, "actualizacion");
+          this.estadoMensaje = resultado.mensaje;
+          this.estadoDetalle = resultado.detalle;
+          this.envioIndeterminado = resultado.tipo === "indeterminate";
+        },
+      });
   }
 
   private guardarPasoActual(avanzar: boolean): void {
@@ -1922,150 +2288,19 @@ export class RegistroPersonaNaturalComponent implements OnInit {
       return;
     }
 
-    if (this.currentStep >= 4) {
+    if (this.currentStep === 4) {
+      this.guardarActividadDeclaracionMid();
+      return;
+    }
+
+    if (this.currentStep > 4) {
       this.estadoMensaje = "Paso pendiente de integración";
       this.estadoDetalle =
-        "Este paso no corresponde a Datos básicos ni Cuenta bancaria y no se envió al MID.";
+        "Este paso no corresponde a Datos básicos, Cuenta bancaria ni Actividad y Declaración.";
       this.hayCambiosPendientes = true;
       return;
     }
 
-    let solicitud: Observable<RespuestaMid>;
-    let omisiones: string[];
-    let operacion: "registro" | "actualizacion" =
-      this.currentStep === 1 && !this.proveedorMidId
-        ? "registro"
-        : "actualizacion";
-    try {
-      if (this.currentStep === 1 && !this.proveedorMidId) {
-        const mapeo = mapearPersonaNaturalMid(
-          this.personaNaturalForm.getRawValue(),
-        );
-        solicitud = this.gestionPersonasMidService.registrarPersonaNatural(
-          mapeo.payload,
-        );
-        omisiones = mapeo.omisiones;
-        operacion = "registro";
-      } else {
-        const proveedorPersistido = this.proveedorPersistido;
-        if (!this.proveedorMidId || !proveedorPersistido) {
-          this.estadoMensaje = "No se puede actualizar sin reconciliar el proveedor";
-          this.estadoDetalle =
-            "Consulte el estado del registro en el MID antes de continuar.";
-          return;
-        }
-        const formularioPaso = {
-          identificacion: this.currentStep === 1
-            ? this.valoresModificados("identificacion", [
-              "primerNombre",
-              "segundoNombre",
-              "primerApellido",
-              "segundoApellido",
-              "fechaNacimiento",
-              "paisNacimiento",
-            ])
-            : {},
-          experiencia: this.currentStep === 1
-            ? this.valoresModificados("experiencia", [
-              "experienciaLaboralTotal",
-              "experienciaProfesional",
-            ])
-            : {},
-          tributario: this.currentStep === 1
-            ? this.valoresModificados("tributario", [
-              "medicinaPrepagada",
-              "responsableIva",
-              "resideFiscalmenteColombia",
-              "aportesPensionVoluntaria",
-            ])
-            : {},
-          afiliacionesFinanzas: this.currentStep === 2
-            ? this.valoresModificados("afiliacionesFinanzas", [
-              "pensionadoAsignacionRetiro",
-              "entidadBancaria",
-              "tipoCuenta",
-              "numeroCuentaBancaria",
-              "capitalAutorizadoPatrimonio",
-            ])
-            : {},
-          actividadDeclaracion: this.currentStep === 4
-            ? this.valoresModificados("actividadDeclaracion", [
-              "actividadesCiiu",
-              "portafolioCapacidadEntrega",
-            ])
-            : {},
-        };
-        const mapeo = mapearActualizacionPersonaNaturalMid(
-          formularioPaso,
-          proveedorPersistido,
-        );
-        solicitud = this.gestionPersonasMidService.actualizarPersonaNatural(
-          mapeo.payload,
-        );
-        omisiones = mapeo.omisiones;
-        operacion = "actualizacion";
-      }
-    } catch (error) {
-      const resultado = resumirErrorMid(error, operacion);
-      this.estadoMensaje = resultado.mensaje;
-      this.estadoDetalle = resultado.detalle;
-      return;
-    }
-
-    this.guardando = true;
-    this.estadoMensaje = "Guardando paso en el MID";
-    this.estadoDetalle = "Esperando confirmación del servicio.";
-    solicitud.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (respuesta) => {
-        const resultado = resumirRespuestaMid(
-          respuesta,
-          omisiones,
-          operacion,
-        );
-        if (resultado.tipo === "rejected" || resultado.tipo === "error") {
-          this.guardando = false;
-          this.estadoMensaje = resultado.mensaje;
-          this.estadoDetalle = resultado.detalle;
-          return;
-        }
-        if (resultado.tipo === "indeterminate") {
-          this.guardando = false;
-          this.envioIndeterminado = true;
-          this.proveedorMidId = resultado.proveedorId ?? this.proveedorMidId;
-          if (this.proveedorMidId !== undefined) {
-            this.conservarProveedorActualEnRuta(this.proveedorMidId);
-          }
-          this.estadoMensaje = resultado.mensaje;
-          this.estadoDetalle = resultado.detalle;
-          return;
-        }
-
-        const id = resultado.proveedorId ?? this.proveedorMidId;
-        if (id === undefined) {
-          this.guardando = false;
-          this.envioIndeterminado = true;
-          this.estadoMensaje = "No se pudo confirmar el Id del proveedor";
-          this.estadoDetalle =
-            "El resultado de escritura es incierto. No se repetirá automáticamente.";
-          return;
-        }
-        this.proveedorMidId = id;
-        this.conservarProveedorActualEnRuta(id);
-        this.registroParcial = this.registroParcial
-          || omisiones.length > 0
-          || resultado.tipo === "partial";
-        this.reconciliacionPendiente = true;
-        this.omisionesPendientes = omisiones;
-        this.reconciliarProveedor(id, avanzar, omisiones);
-      },
-      error: (error: unknown) => {
-        const resultado = resumirErrorMid(error, operacion);
-        this.guardando = false;
-        this.envioIndeterminado = resultado.tipo === "indeterminate";
-        this.estadoMensaje = resultado.mensaje;
-        this.estadoDetalle = resultado.detalle;
-      },
-    });
   }
 
   private reconciliarOperacionContratoMid(avanzar: boolean): void {

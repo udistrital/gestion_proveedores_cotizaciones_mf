@@ -125,6 +125,27 @@
         </mat-form-field>
       </div>
 
+      <div class="campo">
+        <label class="campo__etiqueta" for="tipoConformacionLegal">
+          <span>Tipo de Conformación Legal <b aria-hidden="true">*</b></span>
+        </label>
+        <mat-form-field appearance="outline">
+          <mat-select
+            id="tipoConformacionLegal"
+            formControlName="tipoConformacionLegal"
+            placeholder="Seleccione..."
+            aria-label="Tipo de conformación legal de la empresa"
+          >
+            @for (opcion of opcionesTipoConformacionLegal; track opcion.id) {
+              <mat-option [value]="opcion.id">{{ opcion.nombre }}</mat-option>
+            }
+          </mat-select>
+          @if (errorRequerido(formulario, "tipoConformacionLegal")) {
+            <mat-error>Seleccione el tipo de conformación legal.</mat-error>
+          }
+        </mat-form-field>
+      </div>
+
       <div class="campo campo--full">
         <label class="campo__etiqueta" for="razonSocial">
           <span>Razón Social Completa Registrada en Cámara <b aria-hidden="true">*</b></span>
@@ -518,7 +539,7 @@
           class="opciones-radio"
           aria-labelledby="calidad-gran-contribuyente-etiqueta"
         >
-          @for (opcion of opcionesSiNo; track opcion.value) {
+          @for (opcion of opcionesCalidadGranContribuyente; track opcion.value) {
             <mat-radio-button [value]="opcion.value">{{ opcion.label }}</mat-radio-button>
           }
         </mat-radio-group>
