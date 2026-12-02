@@ -112,7 +112,7 @@
       @if (currentStep === 3) {
         <app-registro-persona-natural-paso-3
           [documentosForm]="documentosForm"
-          [documentosMid]="documentosMid"
+          [documentosService]="documentosRegistroService"
           [declaranteRenta]="declaranteRenta"
           (estadoCambio)="estadoMensaje = $event.mensaje; estadoDetalle = $event.detalle"
           (editarDeclaranteRenta)="irAlPaso(1)"

@@ -67,6 +67,8 @@ import {
   RespuestaMid,
 } from "../../services/gestion-personas-mid.models";
 import { textoPlanoDesdeHtml } from "src/app/shared/utils/texto-plano";
+import { AlertService } from "src/app/shared/services/alert.service";
+import { DocumentosRegistroService } from "../../services/documentos-registro.service";
 import { ResumenRadicacionProveedor } from "./registro-persona-natural-exito/registro-persona-natural-exito.model";
 import { CIIU_PERSONA_NATURAL } from "./registro-persona-natural-paso-4/ciiu-persona-natural";
 import {
@@ -203,6 +205,7 @@ function validarMontoCapitalAutorizado(
   templateUrl: "./registro-persona-natural.component.html",
   styleUrls: ["./registro-persona-natural.component.scss"],
   standalone: false,
+  providers: [DocumentosRegistroService],
 })
 export class RegistroPersonaNaturalComponent implements OnInit {
   private static readonly TELEFONO =
@@ -389,6 +392,19 @@ export class RegistroPersonaNaturalComponent implements OnInit {
     return this.personaNaturalForm.get("documentos") as FormGroup;
   }
 
+  /** Número de identificación usado como clave del registro documental. */
+  get referenciaDocumentos(): string {
+    return String(
+      this.personaNaturalForm.get("identificacion.numeroDocumento")?.value ?? "",
+    ).trim();
+  }
+
+  get tipoDocumentoIdentificacion(): string | undefined {
+    return this.codigoTipoDocumento(
+      this.personaNaturalForm.get("identificacion.tipoDocumento")?.value,
+    );
+  }
+
   // =========================================================
   // PASO 4
   // =========================================================
@@ -400,6 +416,8 @@ export class RegistroPersonaNaturalComponent implements OnInit {
   constructor(
     private readonly fb: FormBuilder,
     private readonly router: Router,
+    readonly documentosRegistroService: DocumentosRegistroService,
+    private readonly alertService: AlertService,
   ) {
     this.personaNaturalForm = this.fb.group({
       // =======================================================
@@ -690,6 +708,9 @@ export class RegistroPersonaNaturalComponent implements OnInit {
       ?.valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
         this.sincronizarValidadoresDeclaracionRenta();
+        if (this.declaranteRenta !== true) {
+          this.documentosRegistroService.quitar("declaracionRentaArchivo");
+        }
       });
 
     this.enlazarGeografia(
@@ -1965,6 +1986,7 @@ export class RegistroPersonaNaturalComponent implements OnInit {
     this.cargarCatalogosPaso1();
     this.cargarCatalogosPaso2();
     this.cargarCatalogoCiiu();
+    this.configurarDocumentos();
     this.personaNaturalForm.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
@@ -1974,6 +1996,11 @@ export class RegistroPersonaNaturalComponent implements OnInit {
           this.estadoDetalle = "Los cambios se envían al MID al guardar el paso.";
         }
       });
+
+    this.documentosForm
+      .get("aplicaRup")
+      ?.valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.sincronizarValidadorRup());
   }
 
   private cargarProveedorPorIdDeRuta(): void {
@@ -2121,6 +2148,106 @@ export class RegistroPersonaNaturalComponent implements OnInit {
   // PASO 3 - DOCUMENTOS
   // =========================================================
 
+  private configurarDocumentos(): void {
+    const cambio = this.documentosRegistroService.configurar({
+      claveRegistro: `P_NATURAL:${this.referenciaDocumentos}`,
+      tipoRegistro: "P_NATURAL",
+      proveedorId: this.proveedorMidId,
+      tipoDocumentoIdentificacion: this.tipoDocumentoIdentificacion,
+      numeroDocumentoIdentificacion: this.referenciaDocumentos,
+    });
+
+    if (cambio) {
+      ["declaracionRentaArchivo", "rutArchivo", "certificadoRup"].forEach(
+        (control) => {
+          this.documentosForm.get(control)?.setValue(null);
+          this.documentosForm.get(control)?.markAsUntouched();
+        },
+      );
+    }
+
+    void this.cargarDocumentosExistentes();
+  }
+
+  private async cargarDocumentosExistentes(): Promise<void> {
+    if (this.proveedorMidId === undefined) {
+      return;
+    }
+
+    await this.documentosRegistroService.cargarExistentes(this.proveedorMidId);
+
+    const error = this.documentosRegistroService.errorCargaExistentes();
+    if (error) {
+      this.alertService.showAlert("Documentos existentes", error);
+    }
+
+    if (this.documentosRegistroService.documento("certificadoRup")) {
+      this.documentosForm.patchValue(
+        { aplicaRup: "si" },
+        { emitEvent: false },
+      );
+    }
+
+    this.aplicarDocumentosExistentes();
+    this.sincronizarValidadorRup();
+    this.sincronizarValidadoresDeclaracionRenta();
+  }
+
+  private aplicarDocumentosExistentes(): void {
+    const controles = [
+      "declaracionRentaArchivo",
+      "rutArchivo",
+      "certificadoRup",
+    ];
+
+    for (const control of controles) {
+      if (
+        control === "declaracionRentaArchivo"
+        && this.declaranteRenta !== true
+      ) {
+        continue;
+      }
+
+      const documento = this.documentosRegistroService.documento(control);
+      const campo = this.documentosForm.get(control);
+      if (!documento || !campo || campo.value instanceof File) {
+        continue;
+      }
+
+      campo.setValue(documento.nombre as unknown as File, { emitEvent: false });
+      campo.markAsUntouched();
+      campo.updateValueAndValidity({ emitEvent: false });
+    }
+  }
+
+  private async persistirDocumentosYContinuar(
+    resultado: ResultadoEnvioMid,
+  ): Promise<void> {
+    this.guardando = true;
+    try {
+      const persistencia = await this.documentosRegistroService.persistir(
+        resultado.proveedorId ?? this.proveedorMidId,
+      );
+
+      if (persistencia.errores.length > 0) {
+        this.alertService.showAlert(
+          "Registro completado con documentos pendientes",
+          `No se pudieron asociar ${persistencia.errores.length} documento(s): ${persistencia.errores.join(" ")}`,
+        );
+      }
+    } catch (error) {
+      console.error("No se pudieron persistir los documentos:", error);
+      this.alertService.showAlert(
+        "Documentos pendientes",
+        "El proveedor se registró, pero no se pudieron asociar los documentos al gestor documental.",
+      );
+    } finally {
+      this.guardando = false;
+    }
+
+    this.prepararConstancia(resultado);
+  }
+
   // =========================================================
   // NAVEGACIÓN
   // =========================================================
@@ -2136,11 +2263,31 @@ export class RegistroPersonaNaturalComponent implements OnInit {
     if (this.envioIndeterminado) {
       return;
     }
+    if (
+      this.currentStep === 3
+      && this.documentosRegistroService.estaCargandoExistentes()
+    ) {
+      this.estadoMensaje = "Cargando documentos";
+      this.estadoDetalle = "Espera a que se recuperen los documentos del proveedor.";
+      return;
+    }
+    if (this.documentosRegistroService.hayPendientes()) {
+      const conError = this.documentosRegistroService.documentosConError();
+      this.estadoMensaje = "Hay documentos pendientes";
+      this.estadoDetalle = conError.length
+        ? "Reintenta o quita los documentos con error antes de continuar."
+        : "Espera a que terminen las cargas de documentos antes de continuar.";
+      return;
+    }
     if (!this.validarPasoActual()) {
       this.marcarPasoActualComoTouched();
       this.estadoMensaje = "Revise los campos obligatorios del paso";
       this.estadoDetalle = "No se envió información al MID porque el paso no es válido.";
       return;
+    }
+
+    if (this.currentStep === 2) {
+      this.configurarDocumentos();
     }
 
     if (this.currentStep < this.totalSteps) {
@@ -2157,6 +2304,19 @@ export class RegistroPersonaNaturalComponent implements OnInit {
       return;
     }
     if (this.envioIndeterminado) {
+      return;
+    }
+    if (this.documentosRegistroService.estaCargandoExistentes()) {
+      this.estadoMensaje = "Cargando documentos";
+      this.estadoDetalle = "Espera a que se recuperen los documentos del proveedor.";
+      return;
+    }
+    if (this.documentosRegistroService.hayPendientes()) {
+      const conError = this.documentosRegistroService.documentosConError();
+      this.estadoMensaje = "Hay documentos pendientes";
+      this.estadoDetalle = conError.length
+        ? "Reintenta o quita los documentos con error antes de finalizar el registro."
+        : "Espera a que terminen las cargas de documentos antes de finalizar.";
       return;
     }
     if (this.personaNaturalForm.invalid) {
@@ -2224,7 +2384,7 @@ export class RegistroPersonaNaturalComponent implements OnInit {
           this.estadoMensaje = "Registro enviado al MID";
           this.estadoDetalle = resultado.detalle;
           this.refrescarProveedorPersistido(terceroId);
-          this.prepararConstancia(resultado);
+          void this.persistirDocumentosYContinuar(resultado);
         },
         error: (error: unknown) => {
           this.guardando = false;
@@ -2265,14 +2425,7 @@ export class RegistroPersonaNaturalComponent implements OnInit {
     }
 
     if (this.currentStep === 3) {
-      this.registroParcial = true;
-      this.hayCambiosPendientes = true;
-      this.estadoMensaje = "Paso 3 pendiente de integración";
-      this.estadoDetalle =
-        "El MID no dispone de una operación de carga de documentos; los archivos no se enviaron.";
-      if (avanzar) {
-        this.currentStep++;
-      }
+      void this.guardarPasoDocumentos(avanzar);
       return;
     }
 
@@ -2289,6 +2442,64 @@ export class RegistroPersonaNaturalComponent implements OnInit {
       return;
     }
 
+  }
+
+  private async guardarPasoDocumentos(avanzar: boolean): Promise<void> {
+    if (this.documentosRegistroService.estaCargandoExistentes()) {
+      this.estadoMensaje = "Cargando documentos";
+      this.estadoDetalle = "Espera a que se recuperen los documentos del proveedor.";
+      return;
+    }
+
+    if (this.documentosRegistroService.hayPendientes()) {
+      const conError = this.documentosRegistroService.documentosConError();
+      this.estadoMensaje = "Hay documentos pendientes";
+      this.estadoDetalle = conError.length
+        ? "Reintenta o quita los documentos con error antes de continuar."
+        : "Espera a que terminen las cargas de documentos antes de continuar.";
+      return;
+    }
+
+    if (this.proveedorMidId === undefined) {
+      this.estadoMensaje = "No se puede asociar los documentos";
+      this.estadoDetalle =
+        "Guarda los datos básicos del proveedor antes de cargar los soportes documentales.";
+      return;
+    }
+
+    this.guardando = true;
+    this.estadoMensaje = "Guardando los documentos";
+    this.estadoDetalle = "Asociando los soportes al proveedor.";
+
+    try {
+      const persistencia = await this.documentosRegistroService.persistir(
+        this.proveedorMidId,
+      );
+
+      if (persistencia.errores.length > 0) {
+        this.estadoMensaje = "No se pudieron asociar los documentos";
+        this.estadoDetalle = persistencia.errores.join(" ");
+        this.alertService.showAlert(
+          "Documentos pendientes",
+          `No se pudieron asociar ${persistencia.errores.length} documento(s): ${persistencia.errores.join(" ")}`,
+        );
+        return;
+      }
+
+      this.hayCambiosPendientes = false;
+      this.estadoMensaje = "Documentos registrados";
+      this.estadoDetalle = "Las referencias quedaron asociadas al proveedor.";
+      if (avanzar) {
+        this.currentStep++;
+      }
+    } catch (error) {
+      console.error("No se pudieron persistir los documentos:", error);
+      this.estadoMensaje = "No se pudieron asociar los documentos";
+      this.estadoDetalle =
+        "El gestor documental no confirmó las referencias. Intenta nuevamente.";
+    } finally {
+      this.guardando = false;
+    }
   }
 
   private reconciliarOperacionContratoMid(avanzar: boolean): void {
@@ -2635,7 +2846,7 @@ export class RegistroPersonaNaturalComponent implements OnInit {
           if (avanzar) {
             this.currentStep++;
           } else if (!this.hayCambiosPendientes) {
-            this.prepararConstancia(resultado);
+            void this.persistirDocumentosYContinuar(resultado);
           }
         },
         error: (error: unknown) => {
@@ -2814,6 +3025,9 @@ export class RegistroPersonaNaturalComponent implements OnInit {
     }
     if (paso < this.currentStep) {
       this.currentStep = paso;
+      if (paso === 3) {
+        this.configurarDocumentos();
+      }
       return;
     }
 
@@ -3020,6 +3234,7 @@ export class RegistroPersonaNaturalComponent implements OnInit {
   private sincronizarValidadoresCondicionales(): void {
     this.sincronizarValidadoresDocumento();
     this.sincronizarValidadoresDeclaracionRenta();
+    this.sincronizarValidadorRup();
 
     const tieneHijos = this.personaNaturalForm.get(
       "caracterizacion.tieneHijos",
@@ -3043,6 +3258,33 @@ export class RegistroPersonaNaturalComponent implements OnInit {
   }
 
   /**
+   * Exige el certificado RUP solo cuando el proveedor indicó que aplica.
+   * El control conserva el contrato "si"/"no" del paso 3.
+   */
+  private sincronizarValidadorRup(): void {
+    const aplica = this.documentosForm.get("aplicaRup")?.value === "si";
+    const control = this.documentosForm.get("certificadoRup");
+    if (!control) {
+      return;
+    }
+
+    if (aplica) {
+      control.setValidators([Validators.required]);
+      const existente = this.documentosRegistroService.documento(
+        "certificadoRup",
+      );
+      if (existente && !(control.value instanceof File)) {
+        control.setValue(existente.nombre as unknown as File, {
+          emitEvent: false,
+        });
+      }
+    } else {
+      control.clearValidators();
+    }
+    control.updateValueAndValidity({ emitEvent: false });
+  }
+
+  /**
    * Exige el adjunto de la declaración de renta solo si el paso 1 indicó que
    * la persona es declarante. La pregunta no se duplica en el paso 3.
    */
@@ -3057,6 +3299,14 @@ export class RegistroPersonaNaturalComponent implements OnInit {
 
     if (declarante === true) {
       adjunto.setValidators([Validators.required]);
+      const existente = this.documentosRegistroService.documento(
+        "declaracionRentaArchivo",
+      );
+      if (existente && !(adjunto.value instanceof File)) {
+        adjunto.setValue(existente.nombre as unknown as File, {
+          emitEvent: false,
+        });
+      }
     } else {
       adjunto.clearValidators();
       adjunto.setValue(null, { emitEvent: false });

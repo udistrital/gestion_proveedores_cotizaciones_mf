@@ -26,8 +26,10 @@ import { ContadorRegresivoComponent } from "./components/contador-regresivo/cont
 import { SearchSelectionComponent } from "./components/search-selection/search-selection.component";
 import { HtmlSeguroPipe } from "./pipes/html-seguro.pipe";
 import { CargaArchivosComponent } from "./components/carga-archivos/carga-archivos.component";
+import { DocumentoPreviewComponent } from "./components/documento-preview/documento-preview.component";
 import { QuillModule } from "ngx-quill";
 import { NgxMatSelectSearchModule } from "ngx-mat-select-search";
+import { PdfViewerModule } from "ng2-pdf-viewer";
 
 @NgModule({
   declarations: [
@@ -53,6 +55,7 @@ import { NgxMatSelectSearchModule } from "ngx-mat-select-search";
     SearchSelectionComponent,
     HtmlSeguroPipe,
     CargaArchivosComponent,
+    DocumentoPreviewComponent,
   ],
   imports: [
     CommonModule,
@@ -62,6 +65,7 @@ import { NgxMatSelectSearchModule } from "ngx-mat-select-search";
     IconosModule,
     QuillModule.forRoot(),
     NgxMatSelectSearchModule,
+    PdfViewerModule,
   ],
   exports: [
     CommonModule,
@@ -93,6 +97,7 @@ import { NgxMatSelectSearchModule } from "ngx-mat-select-search";
     QuillModule,
     HtmlSeguroPipe,
     CargaArchivosComponent,
+    DocumentoPreviewComponent,
   ],
 })
 export class SharedModule {}

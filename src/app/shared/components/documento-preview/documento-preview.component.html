@@ -1,0 +1,200 @@
+<div class="visor" role="document" aria-labelledby="documento-preview-title">
+  <header class="visor__cabecera">
+    <span class="visor__icono" aria-hidden="true">
+      <mat-icon>picture_as_pdf</mat-icon>
+    </span>
+
+    <div class="visor__titulos">
+      <h2 class="visor__titulo" id="documento-preview-title">
+        {{ data.nombre }}
+      </h2>
+      @if (subtitulo) {
+        <p class="visor__subtitulo">{{ subtitulo }}</p>
+      }
+    </div>
+
+    <button
+      mat-icon-button
+      type="button"
+      class="visor__cerrar"
+      aria-label="Cerrar visor"
+      matTooltip="Cerrar"
+      (click)="cerrar()"
+    >
+      <mat-icon>close</mat-icon>
+    </button>
+  </header>
+
+  <div class="visor__barra" role="toolbar" aria-label="Controles del documento">
+    <div class="visor__grupo">
+      <button
+        mat-icon-button
+        type="button"
+        aria-label="Página anterior"
+        matTooltip="Página anterior"
+        [disabled]="controlesDeshabilitados || page <= 1"
+        (click)="paginaAnterior()"
+      >
+        <mat-icon>chevron_left</mat-icon>
+      </button>
+      <span class="visor__pagina" aria-live="polite">
+        Página {{ page }} de {{ totalPages || 1 }}
+      </span>
+      <button
+        mat-icon-button
+        type="button"
+        aria-label="Página siguiente"
+        matTooltip="Página siguiente"
+        [disabled]="controlesDeshabilitados || page >= totalPages"
+        (click)="paginaSiguiente()"
+      >
+        <mat-icon>chevron_right</mat-icon>
+      </button>
+    </div>
+
+    <div class="visor__grupo">
+      <button
+        mat-icon-button
+        type="button"
+        aria-label="Reducir zoom"
+        matTooltip="Reducir"
+        [disabled]="controlesDeshabilitados || zoom <= 0.5"
+        (click)="reducir()"
+      >
+        <mat-icon>zoom_out</mat-icon>
+      </button>
+      <span class="visor__zoom" aria-live="polite">{{ porcentajeZoom }}</span>
+      <button
+        mat-icon-button
+        type="button"
+        aria-label="Ampliar zoom"
+        matTooltip="Ampliar"
+        [disabled]="controlesDeshabilitados || zoom >= 3"
+        (click)="ampliar()"
+      >
+        <mat-icon>zoom_in</mat-icon>
+      </button>
+      <button
+        mat-icon-button
+        type="button"
+        aria-label="Ajustar vista"
+        matTooltip="Ajustar vista"
+        [disabled]="controlesDeshabilitados"
+        (click)="ajustar()"
+      >
+        <mat-icon>fit_screen</mat-icon>
+      </button>
+    </div>
+
+    <div class="visor__grupo">
+      <button
+        mat-icon-button
+        type="button"
+        aria-label="Rotar documento"
+        matTooltip="Rotar 90°"
+        [disabled]="controlesDeshabilitados"
+        (click)="rotar()"
+      >
+        <mat-icon>rotate_right</mat-icon>
+      </button>
+      <button
+        mat-icon-button
+        type="button"
+        aria-label="Abrir en una pestaña nueva"
+        matTooltip="Abrir en pestaña nueva"
+        [disabled]="controlesDeshabilitados"
+        (click)="abrirNuevaPestana()"
+      >
+        <mat-icon>open_in_new</mat-icon>
+      </button>
+      <button
+        mat-icon-button
+        type="button"
+        aria-label="Descargar documento"
+        matTooltip="Descargar"
+        [disabled]="controlesDeshabilitados"
+        (click)="descargar()"
+      >
+        <mat-icon>download</mat-icon>
+      </button>
+    </div>
+  </div>
+
+  <div class="visor__contenido" [attr.aria-busy]="cargando">
+    <div class="visor__documento">
+      <pdf-viewer
+        [src]="pdfSrc ?? undefined"
+        [render-text]="true"
+        [original-size]="false"
+        [show-all]="false"
+        [show-borders]="true"
+        [page]="page"
+        [zoom]="zoom"
+        [rotation]="rotation"
+        (after-load-complete)="onLoadComplete($event)"
+        (pages-initialized)="onPagesInitialized()"
+        (page-rendered)="onPageRendered()"
+        (pageChange)="onPageChange($event)"
+        (error)="onViewerError($event)"
+      ></pdf-viewer>
+    </div>
+
+    @if (mostrarIndicador) {
+      <div class="visor__estado" role="status" aria-live="polite">
+        <mat-progress-spinner
+          mode="indeterminate"
+          diameter="44"
+          aria-label="Cargando documento"
+        ></mat-progress-spinner>
+        <p>{{ mensajeCarga }}</p>
+        @if (pistaTamano) {
+          <span class="visor__estado-pista">{{ pistaTamano }}</span>
+        }
+      </div>
+    }
+
+    @if (error) {
+      <div class="visor__estado visor__estado--error" role="alert">
+        <mat-icon aria-hidden="true">error_outline</mat-icon>
+        <p>{{ error }}</p>
+        <button
+          mat-stroked-button
+          class="boton-recto"
+          type="button"
+          (click)="cargar()"
+        >
+          <mat-icon aria-hidden="true">refresh</mat-icon>
+          Reintentar
+        </button>
+      </div>
+    }
+  </div>
+
+  <footer class="visor__pie">
+    <span class="visor__pie-nota">
+      Vista previa del documento seleccionado.
+    </span>
+
+    <div class="visor__pie-acciones">
+      <button
+        mat-stroked-button
+        class="boton-recto"
+        type="button"
+        (click)="cerrar()"
+      >
+        <mat-icon aria-hidden="true">close</mat-icon>
+        Cerrar
+      </button>
+      <button
+        mat-flat-button
+        class="boton-primario"
+        type="button"
+        [disabled]="controlesDeshabilitados"
+        (click)="descargar()"
+      >
+        <mat-icon aria-hidden="true">download</mat-icon>
+        Descargar
+      </button>
+    </div>
+  </footer>
+</div>

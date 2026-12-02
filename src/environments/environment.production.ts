@@ -15,7 +15,15 @@ export const environment = {
     "https://autenticacion.portaloas.udistrital.edu.co/apioas/terceros_crud/v1/",
   UBICACIONES_SERVICE:
     "https://autenticacion.portaloas.udistrital.edu.co/apioas/ubicaciones_crud/v2/",
+  GESTOR_DOCUMENTAL_SERVICE:
+    "https://autenticacion.portaloas.udistrital.edu.co/apioas/gestor_documental_mid/v1/",
+  GESTION_PROVEEDORES_SERVICE:
+    "https://autenticacion.portaloas.udistrital.edu.co/apioas/gestion_proveedores_crud/v1/",
   UNGM_UNSPSC_SERVICE: "https://www.ungm.org/API/UNSPSCs",
+
+  /* Worker de pdf.js servido desde el propio despliegue (evita el CDN). */
+  PDF_WORKER_URL:
+    "https://agoracore.portaloas.udistrital.edu.co/assets/pdf.worker.min.mjs",
 
   /* API pública de días festivos (Nager.Date v3). */
   CALENDARIO_FESTIVOS_URL:
@@ -35,5 +43,11 @@ export const environment = {
   /* Roles que pueden crear y editar solicitudes de cotización. */
   ROLES_CREACION: {
     SOLICITUD: ["JEFE_DEPENDENCIA", "ORDENADOR_DEL_GASTO"],
+  },
+
+  /* Tipos de documento del gestor documental (documents_crud). */
+  TIPO_DOCUMENTO: {
+    PROVEEDORES: 207,
+    COTIZACIONES: 208,
   },
 };
