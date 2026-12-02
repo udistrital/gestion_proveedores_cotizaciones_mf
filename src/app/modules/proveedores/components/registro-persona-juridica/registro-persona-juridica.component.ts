@@ -59,7 +59,6 @@ import {
   RespuestaMid,
 } from "../../services/gestion-personas-mid.models";
 import { ResumenRadicacionProveedor } from "../registro-persona-natural/registro-persona-natural-exito/registro-persona-natural-exito.model";
-import { ProveedoresCrudService } from "../../services/proveedores-crud.service";
 import {
   CatalogosCaracterizacionJuridica,
   mapearCaracterizacionJuridicaMid,
@@ -230,7 +229,6 @@ export class RegistroPersonaJuridicaComponent implements OnInit {
     private readonly catalogosPersonaNaturalService: RegistroPersonaNaturalCatalogosService,
     private readonly ubicacionesService: RegistroPersonaJuridicaUbicacionesService,
     private readonly gestionPersonasMidService: GestionPersonasMidService,
-    private readonly proveedoresCrudService: ProveedoresCrudService,
     private readonly userService: UserService,
     private readonly router: Router,
     private readonly destroyRef: DestroyRef,
@@ -470,18 +468,11 @@ export class RegistroPersonaJuridicaComponent implements OnInit {
     this.formulario.get("nit")?.disable({ emitEvent: false });
     this.formulario.get("nitConfirmacion")?.disable({ emitEvent: false });
     this.guardando = true;
-    this.estadoMensaje = "Resolviendo el TerceroId del proveedor";
-    this.estadoDetalle =
-      "Resolviendo el TerceroId en CRUD y consultando MID por ese tercero.";
-    this.proveedoresCrudService
-      .obtenerTerceroId(id)
-      .pipe(
-        switchMap((terceroId) => {
-          this.terceroMidId = terceroId;
-          return this.gestionPersonasMidService.consultarPorTercero(terceroId);
-        }),
-        takeUntilDestroyed(this.destroyRef),
-      )
+    this.estadoMensaje = "Consultando el proveedor en el MID";
+    this.estadoDetalle = "Consultando el proveedor por su Id en el MID.";
+    this.gestionPersonasMidService
+      .consultarPorProveedor(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (respuesta) => {
           const resultado = resumirRespuestaMid(
@@ -499,23 +490,20 @@ export class RegistroPersonaJuridicaComponent implements OnInit {
             this.estadoDetalle = resultado.detalle;
             return;
           }
-          const terceroId = this.terceroMidId;
-          if (terceroId === undefined) {
+          const terceroId = respuesta.Data["TerceroId"];
+          if (
+            typeof terceroId !== "number"
+            || !Number.isSafeInteger(terceroId)
+            || terceroId <= 0
+          ) {
             this.guardando = false;
             this.envioIndeterminado = true;
             this.estadoMensaje = "No se pudo confirmar el TerceroId";
             this.estadoDetalle =
-              "El CRUD no resolvió un TerceroId válido antes de consultar el MID.";
+              "El MID no devolvió un TerceroId válido para el proveedor.";
             return;
           }
-          if (respuesta.Data.TerceroId !== terceroId) {
-            this.guardando = false;
-            this.envioIndeterminado = true;
-            this.estadoMensaje = "ProveedorId y TerceroId no coinciden";
-            this.estadoDetalle =
-              `El CRUD resolvió TerceroId ${terceroId}; MID devolvió ${String(respuesta.Data.TerceroId)}. No se precargó el proveedor.`;
-            return;
-          }
+          this.terceroMidId = terceroId;
           try {
             const proveedorActivo = validarProveedorActivoCompatibleMid(
               respuesta,
@@ -1521,16 +1509,8 @@ export class RegistroPersonaJuridicaComponent implements OnInit {
       consultaTercero$ =
         this.gestionPersonasMidService.consultarPorTercero(terceroId);
     } else if (proveedorId !== undefined) {
-      consultaTercero$ = this.proveedoresCrudService
-        .obtenerTerceroId(proveedorId)
-        .pipe(
-          switchMap((terceroResuelto) => {
-            this.terceroMidId = terceroResuelto;
-            return this.gestionPersonasMidService.consultarPorTercero(
-              terceroResuelto,
-            );
-          }),
-        );
+      consultaTercero$ = this.gestionPersonasMidService
+        .consultarPorProveedor(proveedorId);
     } else {
       this.guardando = false;
       this.envioIndeterminado = true;
@@ -1545,12 +1525,6 @@ export class RegistroPersonaJuridicaComponent implements OnInit {
       .subscribe({
         next: (respuesta) => {
           try {
-            const terceroIdConsultado = this.terceroMidId;
-            if (terceroIdConsultado === undefined) {
-              throw new Error(
-                "CRUD no resolvió un TerceroId antes de consultar el MID.",
-              );
-            }
             if (
               !respuesta.Success
               || respuesta.Status !== "200"
@@ -1561,6 +1535,18 @@ export class RegistroPersonaJuridicaComponent implements OnInit {
                 `La consulta no confirmó el estado de la operación (Status ${respuesta.Status}): ${respuesta.Message}`,
               );
             }
+            const terceroIdConsultado = this.terceroMidId
+              ?? respuesta.Data["TerceroId"];
+            if (
+              typeof terceroIdConsultado !== "number"
+              || !Number.isSafeInteger(terceroIdConsultado)
+              || terceroIdConsultado <= 0
+            ) {
+              throw new Error(
+                "El MID no devolvió un TerceroId válido para el proveedor.",
+              );
+            }
+            this.terceroMidId = terceroIdConsultado;
             if (respuesta.Data.TerceroId !== terceroIdConsultado) {
               throw new Error(
                 `MID devolvió TerceroId ${String(respuesta.Data.TerceroId)}; se esperaba ${terceroIdConsultado}.`,

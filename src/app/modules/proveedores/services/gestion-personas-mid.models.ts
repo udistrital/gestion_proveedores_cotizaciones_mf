@@ -113,9 +113,9 @@ export type NuevoProveedorJuridicoMidPayload = Omit<
   "TipoProveedor"
 >;
 
-export interface ConsultaProveedorMidRequest {
-  id: number;
-  fields?: string[];
+export interface ConsultaProveedorPorIdMidRequest {
+  ProveedorId: number;
+  Fields: string[];
 }
 
 export interface ConsultaProveedorTerceroMidRequest {

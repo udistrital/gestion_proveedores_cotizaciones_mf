@@ -10,7 +10,7 @@ import { environment } from "src/environments/environment";
 import {
   ActualizarProveedorJuridicoMidPayload,
   ActualizarProveedorNaturalMidPayload,
-  ConsultaProveedorMidRequest,
+  ConsultaProveedorPorIdMidRequest,
   ConsultaProveedorTerceroMidRequest,
   CuentaBancariaMidRequest,
   DatosBasicosJuridicaMidRequest,
@@ -1003,72 +1003,42 @@ export class GestionPersonasMidService {
     });
   }
 
-  consultarProveedor(id: number): Observable<RespuestaMid> {
+  consultarPorProveedor(proveedorId: number): Observable<RespuestaMid> {
     return defer(() => {
-      if (!Number.isSafeInteger(id) || id <= 0) {
+      if (!Number.isSafeInteger(proveedorId) || proveedorId <= 0) {
         throw new GestionPersonasMidProtocolError(
-          "El Id del proveedor debe ser un entero positivo seguro.",
+          "El ProveedorId debe ser un entero positivo seguro.",
         );
       }
-      const baseUrl = this.urlBaseConfigurada();
-      const request: ConsultaProveedorMidRequest = {
-        id,
-        fields: [
-          "Id",
-          "TerceroId",
+      const request: ConsultaProveedorPorIdMidRequest = {
+        ProveedorId: proveedorId,
+        Fields: [
+          "Proveedor",
           "TipoProveedor",
+          "CuentaBancaria",
+          "DatosBasicos",
+          "DatosIdentificacion",
+          "ProveedorNatural",
+          "ProveedorJuridico",
+          "Representacion",
+          "Representante",
+          "InfoComplementariaTercero",
+          "PerfilProveedor",
+          "Contacto",
+          "ContactoPago",
+          "ActividadEconomicaProveedor",
           "DescripcionPortafolio",
-          "Tercero.Id",
-          "Tercero.NombreCompleto",
-          "Tercero.PrimerNombre",
-          "Tercero.SegundoNombre",
-          "Tercero.PrimerApellido",
-          "Tercero.SegundoApellido",
-          "Tercero.FechaNacimiento",
-          "Tercero.DatosIdentificacion.Numero",
-          "Tercero.DatosIdentificacion.TipoDocumentoId",
-          "Tercero.DatosIdentificacion.DigitoVerficacion",
-          "Tercero.DatosIdentificacion.CiudadExpedicion",
-          "Tercero.DatosIdentificacion.FechaExpedicion",
-          "ProveedorNatural.Id",
-          "ProveedorNatural.PaisNacimientoId",
-          "ProveedorNatural.MedicinaPrepagada",
-          "ProveedorNatural.Pensionado",
-          "ProveedorNatural.ResponsableIva",
-          "ProveedorNatural.ResideColombia",
-          "ProveedorNatural.PensionVoluntaria",
-          "ProveedorNatural.ExperienciaLaboral",
-          "ProveedorNatural.ExperienciaProfesional",
-          "ProveedorJuridico.Id",
-          "ProveedorJuridico.ProcedenciaEmpresaId",
-          "ProveedorJuridico.RegimenContributivo",
-          "ProveedorJuridico.ExclusividadProducto",
-          "ProveedorJuridico.Pyme",
-          "ProveedorJuridico.RegistroMercantil",
-          "ProveedorJuridico.SujetoRetencion",
-          "ProveedorJuridico.AgenteRetenedor",
-          "ProveedorJuridico.ResponsableIca",
-          "ProveedorJuridico.ResponsableIva",
-          "CuentaBancaria.Id",
-          "CuentaBancaria.EntidadBancariaId",
-          "CuentaBancaria.TipoCuentaId",
-          "CuentaBancaria.NumeroCuenta",
-          "CuentaBancaria.ContactoId",
-          "CuentaBancaria.MontoCapitalAutorizado",
-          "ActividadEconomicaProveedor.ActividadEconomicaId",
-          "Contacto.Id",
-          "Contacto.NombreContacto",
-          "Contacto.ValorEspecifico",
-          "Contacto.TipoCanalContactoId",
-          "Contacto.Proposito",
-          "Contacto.Extension",
-          "Documento.TipoDocumentoId",
-          "Documento.Enlace",
+          "Consentimiento",
+          "Avance",
         ],
       };
       return this.http
-        .post<unknown>(`${baseUrl}/proveedor/consulta`, request)
-        .pipe(map(interpretarRespuestaMid));
+        .post<unknown>(
+          `${this.urlBaseConfigurada()}/proveedores/consulta`,
+          request,
+          { observe: "response" as const },
+        )
+        .pipe(map(interpretarRespuestaHttpMid));
     });
   }
 
