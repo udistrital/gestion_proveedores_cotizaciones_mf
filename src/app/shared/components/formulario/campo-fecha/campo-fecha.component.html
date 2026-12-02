@@ -38,6 +38,9 @@
     @if (errorFormato) {
       <mat-error>Ingrese una fecha válida.</mat-error>
     }
+    @if (errorFechaFutura) {
+      <mat-error>La fecha no puede ser futura.</mat-error>
+    }
   </mat-form-field>
 
   @if (ayuda) {

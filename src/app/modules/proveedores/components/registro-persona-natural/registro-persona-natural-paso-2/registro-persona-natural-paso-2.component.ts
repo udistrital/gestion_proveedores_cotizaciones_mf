@@ -50,13 +50,25 @@ export class RegistroPersonaNaturalPaso2Component {
   }
 
   /** Mensaje de error de un control, o null si no aplica. */
-  mensajeError(controlName: string, tipo: "required" | "email" = "required"): string | null {
+  mensajeError(
+    controlName: string,
+    tipo: "required" | "email" | "maxlength" | "pattern" | "montoCapitalAutorizado" = "required",
+  ): string | null {
     const control = this.afiliacionesFinanzasForm.get(controlName);
     if (!control || !control.touched || !control.hasError(tipo)) {
       return null;
     }
     if (tipo === "email") {
       return "Ingrese un correo electrónico válido.";
+    }
+    if (tipo === "maxlength") {
+      return "El valor supera la longitud máxima permitida.";
+    }
+    if (tipo === "pattern") {
+      return "No use comas, dos puntos ni caracteres de control.";
+    }
+    if (tipo === "montoCapitalAutorizado") {
+      return "Ingrese un monto no negativo menor que 10.000.000.000.000.";
     }
     switch (controlName) {
       case "eps":
@@ -69,8 +81,6 @@ export class RegistroPersonaNaturalPaso2Component {
         return "Seleccione el tipo de cuenta.";
       case "numeroCuentaBancaria":
         return "El número de cuenta es obligatorio.";
-      case "capitalAutorizadoPatrimonio":
-        return "Este valor es obligatorio.";
       case "pensionadoAsignacionRetiro":
         return "Indique si es pensionado.";
       default:

@@ -118,6 +118,11 @@ export interface ConsultaProveedorMidRequest {
   fields?: string[];
 }
 
+export interface ConsultaProveedorTerceroMidRequest {
+  TerceroId: number;
+  Fields: string[];
+}
+
 export interface TerceroMidActualizacion extends TerceroMid {
   Id?: number;
 }
@@ -170,7 +175,7 @@ export interface ProveedorMidMaterializado {
   [propiedad: string]: unknown;
   Id?: number;
   TerceroId?: number;
-  TipoProveedor?: number;
+  TipoProveedor?: string | null;
 }
 
 export interface RespuestaMid<TData = ProveedorMidMaterializado> {
@@ -186,4 +191,72 @@ export interface RespuestaMid<TData = ProveedorMidMaterializado> {
 export interface MapeoPayloadMid<TPayload> {
   payload: TPayload;
   omisiones: string[];
+}
+
+export interface DatosBasicosNaturalMidFields {
+  PrimerNombre: string;
+  SegundoNombre: string;
+  PrimerApellido: string;
+  SegundoApellido: string;
+  FechaNacimiento?: string;
+  LugarOrigen?: number | null;
+  TipoContribuyenteId: number;
+}
+
+export interface DatosIdentificacionNaturalMidFields {
+  Numero: string;
+  TipoDocumentoId: number;
+  CiudadExpedicion?: number | null;
+  FechaExpedicion?: string | null;
+  DigitoVerificacion?: number | null;
+}
+
+export interface DatosBasicosNaturalMidRequest {
+  DatosBasicos: DatosBasicosNaturalMidFields;
+  DatosIdentificacion: DatosIdentificacionNaturalMidFields;
+}
+
+export interface DatosBasicosNaturalMidUpdateRequest {
+  DatosBasicos: DatosBasicosNaturalMidFields;
+  DatosIdentificacion: DatosIdentificacionNaturalMidFields;
+}
+
+export interface DatosBasicosJuridicaMidFields {
+  RazonSocial: string;
+  LugarOrigen?: number | null;
+  TipoContribuyenteId: number;
+}
+
+export interface DatosIdentificacionJuridicaMidFields {
+  Numero: string;
+  TipoDocumentoId: number;
+  CiudadExpedicion?: number | null;
+  FechaExpedicion?: string | null;
+  DigitoVerificacion: number;
+}
+
+export interface DatosBasicosJuridicaMidRequest {
+  DatosBasicos: DatosBasicosJuridicaMidFields;
+  DatosIdentificacion: DatosIdentificacionJuridicaMidFields;
+}
+
+export interface DatosBasicosJuridicaMidUpdateRequest {
+  DatosBasicos: DatosBasicosJuridicaMidFields;
+  DatosIdentificacion: DatosIdentificacionJuridicaMidFields;
+}
+
+export interface CuentaBancariaMidRequest {
+  TerceroId: number;
+  CuentaBancaria: Array<{
+    Id?: number;
+    EntidadBancariaId: number;
+    TipoCuentaId: number;
+    NumeroCuenta: string;
+    MontoCapitalAutorizado?: number;
+  }>;
+  ContactoPago?: {
+    ValorEspecifico: string;
+  };
+  AutorizacionGiro?: boolean;
+  TipoConformacionCuenta?: string;
 }

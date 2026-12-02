@@ -18,6 +18,7 @@ import {
   standalone: false,
 })
 export class RegistroPersonaNaturalPaso1Component {
+  readonly fechaMaxima = new Date();
   @Input({ required: true }) identificacionForm!: FormGroup;
   @Input({ required: true }) caracterizacionForm!: FormGroup;
   @Input({ required: true }) experienciaForm!: FormGroup;

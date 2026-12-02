@@ -33,7 +33,7 @@
             id="nit"
             type="text"
             inputmode="numeric"
-            maxlength="9"
+            maxlength="50"
             formControlName="nit"
             placeholder="Ej. 900845120"
             autocomplete="off"
@@ -41,7 +41,7 @@
           @if (errorRequerido(formulario, "nit")) {
             <mat-error>Este campo es obligatorio.</mat-error>
           } @else if (errorCampo(formulario, "nit", "pattern")) {
-            <mat-error>El NIT debe tener 9 dígitos.</mat-error>
+            <mat-error>Ingrese entre 1 y 50 dígitos.</mat-error>
           }
           @if (formulario.get("nit")?.valid && formulario.get("nit")?.value) {
             <mat-icon matSuffix class="campo__validado" aria-hidden="true">
@@ -85,7 +85,7 @@
             id="nitConfirmacion"
             type="text"
             inputmode="numeric"
-            maxlength="9"
+            maxlength="50"
             formControlName="nitConfirmacion"
             placeholder="Repita el NIT"
             autocomplete="off"
@@ -93,7 +93,7 @@
           @if (errorRequerido(formulario, "nitConfirmacion")) {
             <mat-error>Este campo es obligatorio.</mat-error>
           } @else if (errorCampo(formulario, "nitConfirmacion", "pattern")) {
-            <mat-error>El NIT debe tener 9 dígitos.</mat-error>
+            <mat-error>Ingrese entre 1 y 50 dígitos.</mat-error>
           }
         </mat-form-field>
         @if (nitConfirmado) {
@@ -141,6 +141,12 @@
           />
           @if (errorRequerido(formulario, "razonSocial")) {
             <mat-error>Este campo es obligatorio.</mat-error>
+          }
+          @if (errorCampo(formulario, "razonSocial", "maxlength")) {
+            <mat-error>Máximo 255 caracteres.</mat-error>
+          }
+          @if (errorCampo(formulario, "razonSocial", "pattern")) {
+            <mat-error>No se permiten caracteres de control.</mat-error>
           }
         </mat-form-field>
       </div>

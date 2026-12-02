@@ -156,7 +156,7 @@
       [estadoMensaje]="estadoMensaje"
       [estadoDetalle]="estadoDetalle"
       [mostrarGuardar]="false"
-      [deshabilitarContinuar]="guardando || envioIndeterminado"
+      [deshabilitarContinuar]="guardando || (envioIndeterminado && !reconciliacionContratoDisponible)"
       tituloFinal="Guardar paso"
       (regreso)="regresar()"
       (continuar)="continuar()"

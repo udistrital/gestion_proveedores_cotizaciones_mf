@@ -7,6 +7,11 @@ import { RegistroPersonaNaturalComponent } from "./components/registro-persona-n
 
 const routes: Routes = [
   {
+    path: "",
+    redirectTo: "registro-inicio-persona",
+    pathMatch: "full",
+  },
+  {
     path: "registro-inicio-persona",
     component: RegistroInicioComponent,
   },

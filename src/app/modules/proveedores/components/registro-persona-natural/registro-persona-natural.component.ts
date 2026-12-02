@@ -16,7 +16,13 @@ import {
   Validators,
 } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
-import { asapScheduler, Observable, of, Subject } from "rxjs";
+import {
+  asapScheduler,
+  firstValueFrom,
+  Observable,
+  of,
+  Subject,
+} from "rxjs";
 import {
   catchError,
   observeOn,
@@ -36,16 +42,27 @@ import {
   mapearColeccionesConsultaProveedorMid,
   mapearConsultaPersonaNaturalMid,
   mapearPersonaNaturalMid,
+  normalizarConsultaProveedorPorTerceroMid,
+  validarProveedorActivoCompatibleMid,
 } from "../../services/gestion-personas-mid.mapper";
+import {
+  esCorreoContactoPagoValido,
+  mapearActualizacionDatosBasicosNaturalMid,
+  mapearCuentaBancariaNaturalMid,
+  mapearDatosBasicosNaturalMid,
+} from "../../services/gestion-personas-mid.contract.mapper";
 import {
   GestionPersonasMidService,
   ResultadoEnvioMid,
+  resumirErrorContratoMid,
   resumirErrorMid,
+  resumirRespuestaContratoMid,
   resumirRespuestaMid,
 } from "../../services/gestion-personas-mid.service";
 import {
   ContactoMid,
   CuentaBancariaMid,
+  CuentaBancariaMidRequest,
   DocumentoMid,
   ProveedorMidMaterializado,
   RespuestaMid,
@@ -53,6 +70,7 @@ import {
 import { textoPlanoDesdeHtml } from "src/app/shared/utils/texto-plano";
 import { ResumenRadicacionProveedor } from "./registro-persona-natural-exito/registro-persona-natural-exito.model";
 import { CIIU_PERSONA_NATURAL } from "./registro-persona-natural-paso-4/ciiu-persona-natural";
+import { ProveedoresCrudService } from "../../services/proveedores-crud.service";
 
 export interface EstadoCatalogoNatural {
   cargando: boolean;
@@ -77,6 +95,105 @@ interface EnlaceGeografia {
   controlHijo: string | null;
 }
 
+const CUENTA_BANCARIA_NATURAL =
+  /^[^,:\u0000-\u001F\u007F-\u009F]*$/;
+
+function validarTextoRequerido(
+  control: AbstractControl,
+): ValidationErrors | null {
+  return typeof control.value === "string" && control.value.trim()
+    ? null
+    : { required: true };
+}
+
+function validarCorreoOpcional(
+  control: AbstractControl,
+): ValidationErrors | null {
+  if (typeof control.value === "string" && !control.value.trim()) {
+    return null;
+  }
+  return esCorreoContactoPagoValido(
+    typeof control.value === "string" ? control.value.trim() : control.value,
+  )
+    ? null
+    : { email: true };
+}
+
+function validarLongitudRecortada(maximo: number): ValidatorFn {
+  return (control: AbstractControl): ValidationErrors | null => {
+    if (typeof control.value !== "string") {
+      return null;
+    }
+    const longitud = control.value.trim().length;
+    return longitud > maximo
+      ? { maxlength: { requiredLength: maximo, actualLength: longitud } }
+      : null;
+  };
+}
+
+function validarFechaNoFutura(
+  control: AbstractControl,
+): ValidationErrors | null {
+  const valor = control.value;
+  if (typeof valor !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(valor)) {
+    return null;
+  }
+  const fecha = new Date(`${valor}T00:00:00Z`);
+  if (
+    Number.isNaN(fecha.getTime())
+    || fecha.toISOString().slice(0, 10) !== valor
+  ) {
+    return null;
+  }
+  const ahora = new Date();
+  const hoy = [
+    ahora.getFullYear(),
+    String(ahora.getMonth() + 1).padStart(2, "0"),
+    String(ahora.getDate()).padStart(2, "0"),
+  ].join("-");
+  return valor > hoy ? { fechaFutura: true } : null;
+}
+
+function validarNumeroDocumentoNatural(
+  control: AbstractControl,
+): ValidationErrors | null {
+  const valor = typeof control.value === "string"
+    ? control.value.trim()
+    : "";
+  if (!valor) {
+    return { required: true };
+  }
+  if (valor.length > 50) {
+    return {
+      maxlength: { requiredLength: 50, actualLength: valor.length },
+    };
+  }
+  return /[\s,:\u0000-\u001F\u007F-\u009F]/.test(valor)
+    ? { pattern: true }
+    : null;
+}
+
+function validarMontoCapitalAutorizado(
+  control: AbstractControl,
+): ValidationErrors | null {
+  const valor = control.value;
+  if (
+    valor === undefined
+    || valor === null
+    || (typeof valor === "string" && !valor.trim())
+  ) {
+    return null;
+  }
+  const monto = typeof valor === "number"
+    ? valor
+    : typeof valor === "string"
+      ? Number(valor)
+      : Number.NaN;
+  return Number.isFinite(monto) && monto >= 0 && monto < 10_000_000_000_000
+    ? null
+    : { montoCapitalAutorizado: true };
+}
+
 @Component({
   selector: "app-registro-persona-natural",
   templateUrl: "./registro-persona-natural.component.html",
@@ -84,8 +201,6 @@ interface EnlaceGeografia {
   standalone: false,
 })
 export class RegistroPersonaNaturalComponent implements OnInit {
-  private static readonly SOLO_DIGITOS = /^\d+$/;
-  private static readonly ALFANUMERICO = /^[A-Za-z0-9]+$/;
   private static readonly TELEFONO =
     /^\+?\d[\d\s().-]*(?:Ext\.\s*\d+)?$/;
 
@@ -114,6 +229,7 @@ export class RegistroPersonaNaturalComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly catalogosService = inject(RegistroPersonaNaturalCatalogosService);
   private readonly gestionPersonasMidService = inject(GestionPersonasMidService);
+  private readonly proveedoresCrudService = inject(ProveedoresCrudService);
 
   catalogosPaso1: CatalogosPersonaNaturalPaso1 | null = null;
   estadoPaso1: EstadoCatalogoNatural = { cargando: false, error: null };
@@ -137,6 +253,10 @@ export class RegistroPersonaNaturalComponent implements OnInit {
     departamentosResidencia: this.crearEnlace("departamentosResidencia", "D", "residencia.departamentoResidencia"),
     ciudadesResidencia: this.crearEnlace("ciudadesResidencia", "C", "residencia.ciudadMunicipioResidencia"),
   };
+  private ciudadExpedicionPendiente?: number;
+  private solicitudGeografiaExpedicion = 0;
+  private ubicacionesPaso1Error = false;
+  private errorPrecargaCiudadExpedicion?: string;
 
   currentStep = 1;
   readonly totalSteps = 4;
@@ -149,12 +269,28 @@ export class RegistroPersonaNaturalComponent implements OnInit {
   reconciliacionPendiente = false;
   hayCambiosPendientes = false;
   proveedorMidId?: number;
+  terceroMidId?: number;
+  respuestaPendienteReconciliacionMid?: RespuestaMid;
+  private cuentaBancariaEditandoId?: number;
+  private esEdicionProveedor = false;
+  private cuentaBancariaRegistrada = false;
+  private operacionContratoPendienteMid?: "datos-basicos" | "cuenta-bancaria";
+  private datosBasicosEsperadosMid?: unknown;
+  private cuentaBancariaEsperadaMid?: CuentaBancariaMidRequest;
   private proveedorPersistido?: ProveedorMidMaterializado;
   contactosMid: ContactoMid[] = [];
   cuentasBancariasMid: CuentaBancariaMid[] = [];
   documentosMid: DocumentoMid[] = [];
   private omisionesPendientes: string[] = [];
   private registroParcial = false;
+
+  get reconciliacionContratoDisponible(): boolean {
+    return this.operacionContratoPendienteMid !== undefined
+      && (
+        this.terceroMidId !== undefined
+        || this.proveedorMidId !== undefined
+      );
+  }
 
   /** true cuando el MID confirmó el registro y debe mostrarse la constancia. */
   registroCompletado = false;
@@ -267,27 +403,33 @@ export class RegistroPersonaNaturalComponent implements OnInit {
 
       identificacion: this.fb.group(
         {
-          primerApellido: ["", Validators.required],
-          segundoApellido: [""],
-          primerNombre: ["", Validators.required],
-          segundoNombre: [""],
+          primerApellido: ["", [validarTextoRequerido, validarLongitudRecortada(100)]],
+          segundoApellido: ["", validarLongitudRecortada(100)],
+          primerNombre: ["", [validarTextoRequerido, validarLongitudRecortada(100)]],
+          segundoNombre: ["", validarLongitudRecortada(100)],
 
           tipoDocumento: ["", Validators.required],
           confirmarTipoDocumento: ["", Validators.required],
 
-          numeroDocumento: ["", Validators.required],
-          confirmarNumeroDocumento: ["", Validators.required],
+          numeroDocumento: [
+            "",
+            [Validators.required, validarNumeroDocumentoNatural],
+          ],
+          confirmarNumeroDocumento: [
+            "",
+            [Validators.required, validarNumeroDocumentoNatural],
+          ],
 
           dv: ["", Validators.maxLength(1)],
 
-          fechaExpedicion: ["", Validators.required],
+          fechaExpedicion: ["", validarFechaNoFutura],
           paisExpedicion: ["", Validators.required],
           departamentoExpedicion: ["", Validators.required],
-          ciudadExpedicion: ["", Validators.required],
+          ciudadExpedicion: [""],
 
-          fechaNacimiento: ["", Validators.required],
+          fechaNacimiento: ["", validarFechaNoFutura],
           genero: ["", Validators.required],
-          paisNacimiento: ["", Validators.required],
+          paisNacimiento: [""],
 
           perfilRolPrincipal: ["", Validators.required],
         },
@@ -441,19 +583,24 @@ export class RegistroPersonaNaturalComponent implements OnInit {
 
         entidadBancaria: ["", Validators.required],
         tipoCuenta: ["", Validators.required],
-        numeroCuentaBancaria: ["", Validators.required],
+        numeroCuentaBancaria: [
+          "",
+          [
+            Validators.required,
+            validarTextoRequerido,
+            validarLongitudRecortada(50),
+            Validators.pattern(CUENTA_BANCARIA_NATURAL),
+          ],
+        ],
 
         correoNotificacionesTesoreria: [
           "",
-          [Validators.required, Validators.email],
+          [validarCorreoOpcional, Validators.maxLength(100)],
         ],
 
         autorizacionGiro: [false],
 
-        capitalAutorizadoPatrimonio: [
-          "",
-          Validators.required,
-        ],
+        capitalAutorizadoPatrimonio: ["", validarMontoCapitalAutorizado],
       }),
 
       // =======================================================
@@ -548,6 +695,12 @@ export class RegistroPersonaNaturalComponent implements OnInit {
       this.enlaces.ciudadesExpedicion,
       "identificacion.departamentoExpedicion",
     );
+    this.personaNaturalForm
+      .get("identificacion.ciudadExpedicion")
+      ?.valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.cancelarPrecargaGeografiaExpedicion();
+      });
     this.enlazarGeografia(
       this.enlaces.ciudadesResidencia,
       "residencia.departamentoResidencia",
@@ -568,7 +721,30 @@ export class RegistroPersonaNaturalComponent implements OnInit {
     this.personaNaturalForm
       .get(controlPadre)
       ?.valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((id) => enlace.entrada.next({ id, limpiar: true }));
+      .subscribe((id) => {
+        if (
+          controlPadre === "identificacion.paisExpedicion"
+          || controlPadre === "identificacion.departamentoExpedicion"
+        ) {
+          this.cancelarPrecargaGeografiaExpedicion();
+        }
+        enlace.entrada.next({ id, limpiar: true });
+      });
+  }
+
+  private cancelarPrecargaGeografiaExpedicion(): void {
+    const errorAnterior = this.errorPrecargaCiudadExpedicion;
+    this.solicitudGeografiaExpedicion++;
+    this.ciudadExpedicionPendiente = undefined;
+    this.errorPrecargaCiudadExpedicion = undefined;
+    if (errorAnterior !== undefined) {
+      if (this.geografia.departamentosExpedicion.error === errorAnterior) {
+        this.geografia.departamentosExpedicion.error = null;
+      }
+      if (this.geografia.ciudadesExpedicion.error === errorAnterior) {
+        this.geografia.ciudadesExpedicion.error = null;
+      }
+    }
   }
 
   // Cada cambio de padre cancela la consulta anterior (switchMap) para evitar resultados obsoletos.
@@ -611,9 +787,451 @@ export class RegistroPersonaNaturalComponent implements OnInit {
       });
   }
 
+  private guardarDatosBasicosMid(avanzar: boolean): void {
+      if (this.esEdicionProveedor && !this.proveedorPersistido) {
+        this.cargarProveedorPersistidoParaActualizacion(avanzar);
+        return;
+      }
+      let solicitud: Observable<RespuestaMid>;
+      let operacion: "registro" | "actualizacion";
+      try {
+        if (this.esEdicionProveedor) {
+          if (this.terceroMidId === undefined) {
+            throw new Error("No se ejecutará el PUT sin un TerceroId resuelto.");
+          }
+          if (!this.proveedorPersistido) {
+            throw new Error("No se ejecutará el PUT sin recuperar la identificación original.");
+          }
+          const payload = mapearActualizacionDatosBasicosNaturalMid(
+            this.personaNaturalForm.getRawValue(),
+            this.proveedorPersistido,
+          );
+          solicitud = this.gestionPersonasMidService.actualizarDatosBasicosNatural(
+            this.terceroMidId,
+            payload,
+          );
+          this.datosBasicosEsperadosMid = payload;
+          operacion = "actualizacion";
+        } else {
+          const payload = mapearDatosBasicosNaturalMid(
+            this.personaNaturalForm.getRawValue(),
+          );
+          solicitud = this.gestionPersonasMidService.registrarDatosBasicosNatural(
+            payload,
+          );
+          this.datosBasicosEsperadosMid = payload;
+          operacion = "registro";
+        }
+      } catch (error) {
+        const resultado = resumirErrorContratoMid(error, "registro");
+        this.estadoMensaje = resultado.mensaje;
+        this.estadoDetalle = resultado.detalle;
+        return;
+      }
+      this.enviarNucleoMid(solicitud, operacion, avanzar, 2);
+  }
+
+  private cargarProveedorPersistidoParaActualizacion(avanzar: boolean): void {
+    const terceroId = this.terceroMidId;
+    if (terceroId === undefined) {
+      this.estadoMensaje = "No se puede actualizar el proveedor";
+      this.estadoDetalle =
+        "No se dispone de un TerceroId confirmado para recuperar el registro.";
+      return;
+    }
+
+    this.guardando = true;
+    this.estadoMensaje = "Recuperando el proveedor para actualizar";
+    this.estadoDetalle =
+      "Consultando la identificación persistida antes de preparar el PUT.";
+    this.gestionPersonasMidService
+      .consultarPorTercero(terceroId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (respuesta) => {
+          const validacion = validarProveedorActivoCompatibleMid(
+            respuesta,
+            terceroId,
+            "NATURAL",
+          );
+          if (!validacion.valido) {
+            this.guardando = false;
+            this.estadoMensaje = "No se puede actualizar el proveedor";
+            this.estadoDetalle =
+              `${validacion.detalle} No se envió ninguna escritura.`;
+            return;
+          }
+          if (
+            this.proveedorMidId !== undefined
+            && validacion.proveedorId !== this.proveedorMidId
+          ) {
+            this.guardando = false;
+            this.estadoMensaje = "Los identificadores del proveedor no coinciden";
+            this.estadoDetalle =
+              `La consulta devolvió ProveedorId ${validacion.proveedorId}, distinto del ProveedorId confirmado ${this.proveedorMidId}. No se envió ninguna escritura.`;
+            return;
+          }
+          if (!respuesta.Data || respuesta.Data.TerceroId !== terceroId) {
+            this.guardando = false;
+            this.estadoMensaje = "No se puede actualizar el proveedor";
+            this.estadoDetalle =
+              "La consulta no devolvió el mismo TerceroId. No se envió ninguna escritura.";
+            return;
+          }
+          try {
+            this.proveedorPersistido =
+              normalizarConsultaProveedorPorTerceroMid(respuesta.Data);
+          } catch (error) {
+            this.guardando = false;
+            this.estadoMensaje = "No se pudo recuperar el proveedor";
+            this.estadoDetalle = error instanceof Error
+              ? `${error.message} No se envió ninguna escritura.`
+              : "La consulta no cumple el contrato. No se envió ninguna escritura.";
+            return;
+          }
+
+          this.proveedorMidId = validacion.proveedorId;
+          this.conservarProveedorActualEnRuta(validacion.proveedorId);
+          this.guardando = false;
+          this.guardarDatosBasicosMid(avanzar);
+        },
+        error: (error: unknown) => {
+          const resultado = resumirErrorMid(error, "consulta");
+          this.guardando = false;
+          this.estadoMensaje = "No se pudo recuperar el proveedor";
+          this.estadoDetalle =
+            `${resultado.detalle} No se envió ninguna escritura.`;
+        },
+      });
+  }
+
+  private guardarCuentaBancariaMid(avanzar: boolean): void {
+    const terceroId = this.terceroMidId;
+    if (terceroId === undefined) {
+      this.estadoMensaje = "No se puede guardar la cuenta bancaria";
+      this.estadoDetalle =
+        "Primero registre o resuelva los datos básicos para obtener el TerceroId.";
+      return;
+    }
+
+    const proveedorIdConocido = this.proveedorMidId;
+    this.guardando = true;
+    this.estadoMensaje = "Verificando el proveedor en el MID";
+    this.estadoDetalle = "Consultando estado y cuentas bancarias activas.";
+    this.gestionPersonasMidService
+      .consultarPorTercero(terceroId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (respuesta) => {
+          const validacion = validarProveedorActivoCompatibleMid(
+            respuesta,
+            terceroId,
+            "NATURAL",
+          );
+          if (!validacion.valido) {
+            this.guardando = false;
+            this.estadoMensaje = "Datos básicos guardados; cuenta bancaria pendiente";
+            this.estadoDetalle =
+              `${validacion.detalle} Los datos básicos permanecen registrados. No se envió ninguna operación bancaria.`;
+            return;
+          }
+          if (
+            proveedorIdConocido !== undefined
+            && validacion.proveedorId !== proveedorIdConocido
+          ) {
+            this.guardando = false;
+            this.estadoMensaje = "Datos básicos guardados; cuenta bancaria pendiente";
+            this.estadoDetalle =
+              `El ProveedorId seleccionado (${proveedorIdConocido}) no coincide con el asociado al TerceroId ${terceroId} (${validacion.proveedorId}). Los datos básicos permanecen registrados. No se envió ninguna operación bancaria.`;
+            return;
+          }
+          this.proveedorMidId = validacion.proveedorId;
+          this.conservarProveedorActualEnRuta(validacion.proveedorId);
+
+          const datos = respuesta.Data;
+          const cuentasOriginales = datos?.["CuentaBancaria"];
+          if (!datos || !Array.isArray(cuentasOriginales)) {
+            this.guardando = false;
+            this.estadoMensaje = "No se puede determinar el estado de las cuentas";
+            this.estadoDetalle =
+              "La consulta del MID no confirmó una lista completa de cuentas bancarias. No se envió ninguna operación.";
+            return;
+          }
+          let cuentas: CuentaBancariaMid[];
+          try {
+            cuentas =
+              mapearColeccionesConsultaProveedorMid(datos).cuentasBancarias;
+          } catch (error) {
+            this.guardando = false;
+            this.estadoMensaje = "No se puede determinar el estado de las cuentas";
+            this.estadoDetalle = error instanceof Error
+              ? `${error.message} No se envió ninguna operación bancaria.`
+              : "La lista de cuentas del MID no cumple el contrato. No se envió ninguna operación bancaria.";
+            return;
+          }
+          this.cuentasBancariasMid = cuentas;
+
+          let operacion: "registro" | "actualizacion" =
+            this.esEdicionProveedor || this.cuentaBancariaRegistrada
+              ? "actualizacion"
+              : "registro";
+          try {
+            const payload = mapearCuentaBancariaNaturalMid(
+              this.personaNaturalForm.getRawValue(),
+              terceroId,
+            );
+            const cuentaEsperada = payload.CuentaBancaria[0];
+            if (!cuentaEsperada) {
+              throw new Error("No se construyó la cuenta bancaria del payload.");
+            }
+            const coincidencias = cuentas
+              .map((cuenta, indice) => {
+                const cuentaOriginal = cuentasOriginales[indice];
+                const activo =
+                  typeof cuentaOriginal === "object"
+                    && cuentaOriginal !== null
+                    && !Array.isArray(cuentaOriginal)
+                    ? (cuentaOriginal as Record<string, unknown>)["Activo"]
+                    : undefined;
+                return { cuenta, activo };
+              })
+              .filter(({ cuenta }) =>
+                cuenta.EntidadBancariaId === cuentaEsperada.EntidadBancariaId
+                && cuenta.TipoCuentaId === cuentaEsperada.TipoCuentaId
+                && cuenta.NumeroCuenta === cuentaEsperada.NumeroCuenta
+              );
+
+            if (coincidencias.length > 1) {
+              this.guardando = false;
+              this.estadoMensaje = "No se puede seleccionar la cuenta bancaria";
+              this.estadoDetalle =
+                "Hay varias cuentas del proveedor con la misma entidad, tipo y número. No se envió ninguna operación.";
+              return;
+            }
+            if (coincidencias.length === 1) {
+              const coincidencia = coincidencias[0];
+              if (!coincidencia) {
+                throw new Error("No se pudo recuperar la cuenta coincidente.");
+              }
+              if (coincidencia.activo !== true) {
+                this.guardando = false;
+                this.estadoMensaje = coincidencia.activo === false
+                  ? "La cuenta bancaria coincidente está inactiva"
+                  : "No se puede confirmar el estado de la cuenta bancaria";
+                this.estadoDetalle = coincidencia.activo === false
+                  ? "El contrato no permite actualizar ni reutilizar una cuenta inactiva. No se envió ninguna operación."
+                  : "La consulta no confirmó Activo=true para la cuenta coincidente. No se envió ninguna operación.";
+                return;
+              }
+              if (coincidencia.cuenta.Id === undefined) {
+                this.guardando = false;
+                this.estadoMensaje = "No se puede actualizar la cuenta bancaria";
+                this.estadoDetalle =
+                  "La cuenta coincidente no tiene un ID válido. No se envió el PUT.";
+                return;
+              }
+              operacion = "actualizacion";
+              cuentaEsperada.Id = coincidencia.cuenta.Id;
+              this.cuentaBancariaEditandoId = coincidencia.cuenta.Id;
+            } else {
+              operacion = "registro";
+              this.cuentaBancariaEditandoId = undefined;
+            }
+
+            const solicitud = operacion === "actualizacion"
+              ? this.gestionPersonasMidService.actualizarCuentaBancaria(
+                terceroId,
+                payload,
+              )
+              : this.gestionPersonasMidService.registrarCuentaBancaria(payload);
+            this.cuentaBancariaEsperadaMid = payload;
+            this.enviarNucleoMid(solicitud, operacion, avanzar, 3);
+          } catch (error) {
+            this.guardando = false;
+            const resultado = resumirErrorContratoMid(error, operacion);
+            this.estadoMensaje = resultado.mensaje;
+            this.estadoDetalle = resultado.detalle;
+          }
+        },
+        error: (error: unknown) => {
+          const resultado = resumirErrorMid(error, "consulta");
+          this.guardando = false;
+          this.estadoMensaje = "Datos básicos guardados; cuenta bancaria pendiente";
+          this.estadoDetalle =
+            `${resultado.detalle} No se envió ninguna operación bancaria.`;
+        },
+      });
+  }
+
+  private enviarNucleoMid(
+      solicitud: Observable<RespuestaMid>,
+      operacion: "registro" | "actualizacion",
+      avanzar: boolean,
+      siguientePaso: number,
+  ): void {
+      this.guardando = true;
+      this.estadoMensaje = "Enviando la operación al MID";
+      this.estadoDetalle = "Esperando confirmación del servicio.";
+      solicitud.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: (respuesta) => {
+          const resultado = resumirRespuestaContratoMid(
+            respuesta,
+            operacion,
+            siguientePaso === 3,
+          );
+          this.guardando = false;
+          if (resultado.tipo !== "success") {
+            const pendiente =
+              resultado.tipo === "indeterminate" || resultado.tipo === "partial";
+            this.operacionContratoPendienteMid = pendiente
+              ? siguientePaso === 2 ? "datos-basicos" : "cuenta-bancaria"
+              : undefined;
+            this.conservarRespuestaPendienteReconciliacionMid(resultado);
+            this.envioIndeterminado = pendiente;
+            this.estadoMensaje = resultado.mensaje;
+            this.estadoDetalle = resultado.detalle;
+            if (pendiente) {
+              this.reconciliacionPendiente =
+                this.reconciliacionContratoDisponible;
+              this.estadoDetalle += this.reconciliacionContratoDisponible
+                ? " Pulse Continuar para consultar el estado antes de cualquier nuevo envío."
+                : " No se recibió un TerceroId consultable; no se repetirá la escritura.";
+            } else {
+              this.reconciliacionPendiente = false;
+              this.respuestaPendienteReconciliacionMid = undefined;
+              this.datosBasicosEsperadosMid = undefined;
+              this.cuentaBancariaEsperadaMid = undefined;
+            }
+            return;
+          }
+          this.terceroMidId = resultado.terceroId;
+          if (resultado.proveedorId !== undefined) {
+            this.proveedorMidId = resultado.proveedorId;
+            this.conservarProveedorActualEnRuta(resultado.proveedorId);
+          }
+          if (siguientePaso === 2 && operacion === "registro") {
+            this.esEdicionProveedor = true;
+            for (const ruta of [
+              "identificacion.primerNombre",
+              "identificacion.segundoNombre",
+              "identificacion.primerApellido",
+              "identificacion.segundoApellido",
+              "identificacion.tipoDocumento",
+              "identificacion.confirmarTipoDocumento",
+              "identificacion.numeroDocumento",
+              "identificacion.confirmarNumeroDocumento",
+              "identificacion.paisNacimiento",
+            ]) {
+              this.personaNaturalForm.get(ruta)?.disable({ emitEvent: false });
+            }
+          }
+          this.respuestaPendienteReconciliacionMid = undefined;
+          if (resultado.cuentaBancariaId !== undefined) {
+            this.cuentaBancariaEditandoId = resultado.cuentaBancariaId;
+          }
+          if (siguientePaso === 3) {
+            this.cuentaBancariaRegistrada = true;
+          }
+          this.operacionContratoPendienteMid = undefined;
+          this.reconciliacionPendiente = false;
+          this.datosBasicosEsperadosMid = undefined;
+          this.cuentaBancariaEsperadaMid = undefined;
+          this.envioIndeterminado = false;
+          this.hayCambiosPendientes = false;
+          this.estadoMensaje = "Operación confirmada por el MID";
+          this.estadoDetalle = resultado.detalle;
+          if (avanzar) {
+            this.currentStep = siguientePaso;
+          }
+        },
+        error: (error: unknown) => {
+          const resultado = resumirErrorContratoMid(error, operacion);
+          this.guardando = false;
+          const pendiente =
+            resultado.tipo === "indeterminate" || resultado.tipo === "partial";
+          this.operacionContratoPendienteMid = pendiente
+            ? siguientePaso === 2 ? "datos-basicos" : "cuenta-bancaria"
+            : undefined;
+          this.conservarRespuestaPendienteReconciliacionMid(resultado);
+          this.envioIndeterminado = pendiente;
+          this.estadoMensaje = resultado.mensaje;
+          this.estadoDetalle = resultado.detalle;
+          if (pendiente) {
+            this.reconciliacionPendiente =
+              this.reconciliacionContratoDisponible;
+            this.estadoDetalle += this.reconciliacionContratoDisponible
+              ? " Pulse Continuar para consultar el estado antes de cualquier nuevo envío."
+              : " No se recibió un TerceroId consultable; no se repetirá la escritura.";
+          } else {
+            this.reconciliacionPendiente = false;
+            this.respuestaPendienteReconciliacionMid = undefined;
+            this.datosBasicosEsperadosMid = undefined;
+            this.cuentaBancariaEsperadaMid = undefined;
+          }
+        },
+      });
+  }
+
+  private conservarRespuestaPendienteReconciliacionMid(
+    resultado: ResultadoEnvioMid,
+  ): void {
+    this.respuestaPendienteReconciliacionMid = resultado.respuesta;
+    this.terceroMidId = resultado.terceroId ?? this.terceroMidId;
+    if (resultado.proveedorId !== undefined) {
+      this.proveedorMidId = resultado.proveedorId;
+      this.conservarProveedorActualEnRuta(resultado.proveedorId);
+    }
+    if (resultado.cuentaBancariaId !== undefined) {
+      this.cuentaBancariaEditandoId = resultado.cuentaBancariaId;
+    }
+    if (resultado.tipo === "partial") {
+      this.registroParcial = true;
+      this.hayCambiosPendientes = true;
+    }
+  }
+
   reintentarGeografia(clave: ClaveGeografiaNatural): void {
+    const esExpedicion =
+      clave === "departamentosExpedicion" || clave === "ciudadesExpedicion";
+    if (esExpedicion && this.ciudadExpedicionPendiente !== undefined) {
+      if (this.geografia[clave].cargando || this.estadoPaso1.cargando) {
+        return;
+      }
+      if (
+        this.ubicacionesPaso1Error
+        || !this.ubicacionesPaso1Cargadas
+        || !this.catalogosPaso1
+      ) {
+        this.geografia.departamentosExpedicion.error = null;
+        this.geografia.ciudadesExpedicion.error = null;
+        this.geografia.departamentosExpedicion.cargando = true;
+        this.geografia.ciudadesExpedicion.cargando = true;
+        this.cargarCatalogosPaso1();
+      } else {
+        this.solicitarRestauracionGeografiaExpedicion(
+          this.ciudadExpedicionPendiente,
+        );
+      }
+      return;
+    }
+    if (
+      esExpedicion
+      && this.errorPrecargaCiudadExpedicion !== undefined
+    ) {
+      this.reportarErrorGeografiaExpedicion(
+        this.errorPrecargaCiudadExpedicion,
+      );
+      return;
+    }
     const enlace = this.enlaces[clave];
     if (this.geografia[clave].cargando) {
+      return;
+    }
+    if (
+      typeof enlace.ultimoPadre !== "number"
+      || !Number.isSafeInteger(enlace.ultimoPadre)
+      || enlace.ultimoPadre <= 0
+    ) {
       return;
     }
     enlace.entrada.next({ id: enlace.ultimoPadre, limpiar: false });
@@ -657,12 +1275,21 @@ export class RegistroPersonaNaturalComponent implements OnInit {
         .subscribe({
           next: (catalogos) => {
             this.ubicacionesPaso1Cargadas = true;
+            this.ubicacionesPaso1Error = false;
             combinar(catalogos);
             this.cargarGeografiaInicial(catalogos.paises);
             terminar();
           },
           error: () => {
+            this.ubicacionesPaso1Error = true;
             fallos.push("países, tipos de vía e interior (Ubicaciones)");
+            if (this.ciudadExpedicionPendiente !== undefined) {
+              this.geografia.departamentosExpedicion.cargando = false;
+              this.geografia.ciudadesExpedicion.cargando = false;
+              this.reportarErrorGeografiaExpedicion(
+                "No fue posible cargar el catálogo de países para reconstruir la expedición.",
+              );
+            }
             terminar();
           },
         });
@@ -789,6 +1416,159 @@ export class RegistroPersonaNaturalComponent implements OnInit {
       this.geografia.departamentosResidencia.error =
         "No se encontró Colombia en el catálogo de países; no es posible cargar los departamentos de residencia.";
     }
+    if (this.ciudadExpedicionPendiente !== undefined) {
+      this.solicitarRestauracionGeografiaExpedicion(
+        this.ciudadExpedicionPendiente,
+      );
+    } else if (this.errorPrecargaCiudadExpedicion !== undefined) {
+      this.reportarErrorGeografiaExpedicion(
+        this.errorPrecargaCiudadExpedicion,
+      );
+    }
+  }
+
+  private solicitarRestauracionGeografiaExpedicion(ciudadId: number): void {
+    this.ciudadExpedicionPendiente = ciudadId;
+    if (this.ubicacionesPaso1Error) {
+      this.reportarErrorGeografiaExpedicion(
+        "No fue posible cargar el catálogo geográfico para reconstruir la expedición.",
+      );
+      return;
+    }
+    if (!this.ubicacionesPaso1Cargadas || !this.catalogosPaso1) {
+      this.ciudadExpedicionPendiente = ciudadId;
+      return;
+    }
+    void this.restaurarGeografiaExpedicion(ciudadId, this.catalogosPaso1.paises);
+  }
+
+  private async restaurarGeografiaExpedicion(
+    ciudadId: number,
+    paises: OpcionNatural[],
+  ): Promise<void> {
+    const solicitud = ++this.solicitudGeografiaExpedicion;
+    this.geografia.departamentosExpedicion.opciones = [];
+    this.geografia.ciudadesExpedicion.opciones = [];
+    this.geografia.departamentosExpedicion.error = null;
+    this.geografia.ciudadesExpedicion.error = null;
+    this.geografia.departamentosExpedicion.cargando = true;
+    this.geografia.ciudadesExpedicion.cargando = true;
+    this.personaNaturalForm.patchValue(
+      {
+        identificacion: {
+          paisExpedicion: "",
+          departamentoExpedicion: "",
+          ciudadExpedicion: "",
+        },
+      },
+      { emitEvent: false },
+    );
+
+    try {
+      const departamentoId = await firstValueFrom(
+        this.catalogosService.obtenerPadre(ciudadId, "D"),
+      );
+      if (departamentoId === null) {
+        throw new Error("La ciudad no tiene un departamento padre único.");
+      }
+      const paisId = await firstValueFrom(
+        this.catalogosService.obtenerPadre(departamentoId, "P"),
+      );
+      if (paisId === null || !paises.some((pais) => pais.id === paisId)) {
+        throw new Error("No se pudo determinar un país padre único del departamento.");
+      }
+
+      const departamentos = await firstValueFrom(
+        this.catalogosService.obtenerHijos(paisId, "D"),
+      );
+      if (!departamentos.some((departamento) => departamento.id === departamentoId)) {
+        throw new Error("El departamento no pertenece al país resuelto.");
+      }
+      const ciudades = await firstValueFrom(
+        this.catalogosService.obtenerHijos(departamentoId, "C"),
+      );
+      if (!ciudades.some((ciudad) => ciudad.id === ciudadId)) {
+        throw new Error("La ciudad no pertenece al departamento resuelto.");
+      }
+      if (solicitud !== this.solicitudGeografiaExpedicion) {
+        return;
+      }
+
+      this.geografia.departamentosExpedicion.opciones = departamentos;
+      this.geografia.ciudadesExpedicion.opciones = ciudades;
+      this.geografia.departamentosExpedicion.cargando = false;
+      this.geografia.ciudadesExpedicion.cargando = false;
+      this.personaNaturalForm.patchValue(
+        {
+          identificacion: {
+            paisExpedicion: paisId,
+            departamentoExpedicion: departamentoId,
+            ciudadExpedicion: ciudadId,
+          },
+        },
+        { emitEvent: false },
+      );
+      if (this.ciudadExpedicionPendiente === ciudadId) {
+        this.ciudadExpedicionPendiente = undefined;
+      }
+      this.errorPrecargaCiudadExpedicion = undefined;
+    } catch (error) {
+      if (solicitud !== this.solicitudGeografiaExpedicion) {
+        return;
+      }
+      console.error(
+        "[Ubicaciones] No fue posible reconstruir la ruta de expedición de la ciudad consultada.",
+        error,
+      );
+      this.reportarErrorGeografiaExpedicion(
+        "No fue posible determinar de forma única el país, departamento y ciudad de expedición; seleccione la ubicación manualmente.",
+      );
+    }
+  }
+
+  private reportarErrorGeografiaExpedicion(mensaje: string): void {
+    this.errorPrecargaCiudadExpedicion = mensaje;
+    this.geografia.departamentosExpedicion.cargando = false;
+    this.geografia.ciudadesExpedicion.cargando = false;
+    this.geografia.departamentosExpedicion.error = mensaje;
+    this.geografia.ciudadesExpedicion.error = mensaje;
+  }
+
+  private aplicarConsultaPersonaNatural(datos: ProveedorMidMaterializado): void {
+    this.solicitudGeografiaExpedicion++;
+    this.ciudadExpedicionPendiente = undefined;
+    this.errorPrecargaCiudadExpedicion = undefined;
+    const formulario = mapearConsultaPersonaNaturalMid(datos);
+    const identificacion = formulario["identificacion"];
+    const ciudadExpedicion =
+      identificacion !== null
+      && typeof identificacion === "object"
+      && !Array.isArray(identificacion)
+        ? (identificacion as Record<string, unknown>)["ciudadExpedicion"]
+        : undefined;
+    this.personaNaturalForm.patchValue(formulario, { emitEvent: false });
+    this.personaNaturalForm.patchValue(
+      {
+        identificacion: {
+          paisExpedicion: "",
+          departamentoExpedicion: "",
+          ciudadExpedicion: "",
+        },
+      },
+      { emitEvent: false },
+    );
+    if (
+      typeof ciudadExpedicion === "number"
+      && Number.isSafeInteger(ciudadExpedicion)
+      && ciudadExpedicion > 0
+    ) {
+      this.ciudadExpedicionPendiente = ciudadExpedicion;
+      this.solicitarRestauracionGeografiaExpedicion(ciudadExpedicion);
+    } else {
+      this.reportarErrorGeografiaExpedicion(
+        "La consulta no devolvió un Id válido de ciudad de expedición.",
+      );
+    }
   }
 
   private normalizar(texto: unknown): string {
@@ -896,12 +1676,34 @@ export class RegistroPersonaNaturalComponent implements OnInit {
       return;
     }
 
+    this.proveedorMidId = id;
+    this.esEdicionProveedor = true;
+    for (const ruta of [
+      "identificacion.primerNombre",
+      "identificacion.segundoNombre",
+      "identificacion.primerApellido",
+      "identificacion.segundoApellido",
+      "identificacion.tipoDocumento",
+      "identificacion.confirmarTipoDocumento",
+      "identificacion.numeroDocumento",
+      "identificacion.confirmarNumeroDocumento",
+      "identificacion.paisNacimiento",
+    ]) {
+      this.personaNaturalForm.get(ruta)?.disable({ emitEvent: false });
+    }
     this.guardando = true;
-    this.estadoMensaje = "Consultando información guardada en el MID";
-    this.estadoDetalle = `Consultando el proveedor ${id}.`;
-    this.gestionPersonasMidService
-      .consultarProveedor(id)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+    this.estadoMensaje = "Resolviendo el TerceroId del proveedor";
+    this.estadoDetalle =
+      "Resolviendo el TerceroId en CRUD y consultando MID por ese tercero.";
+    this.proveedoresCrudService
+      .obtenerTerceroId(id)
+      .pipe(
+        switchMap((terceroId) => {
+          this.terceroMidId = terceroId;
+          return this.gestionPersonasMidService.consultarPorTercero(terceroId);
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe({
         next: (respuesta) => {
           const resultado = resumirRespuestaMid(
@@ -912,7 +1714,6 @@ export class RegistroPersonaNaturalComponent implements OnInit {
           if (
             !respuesta.Success
             || !respuesta.Data
-            || respuesta.Data.Id !== id
           ) {
             this.guardando = false;
             this.envioIndeterminado = true;
@@ -920,26 +1721,66 @@ export class RegistroPersonaNaturalComponent implements OnInit {
             this.estadoDetalle = resultado.detalle;
             return;
           }
+          const terceroId = this.terceroMidId;
+          if (terceroId === undefined) {
+            this.guardando = false;
+            this.envioIndeterminado = true;
+            this.estadoMensaje = "No se pudo confirmar el TerceroId";
+            this.estadoDetalle =
+              "El CRUD no resolvió un TerceroId válido antes de consultar el MID.";
+            return;
+          }
+          if (respuesta.Data.TerceroId !== terceroId) {
+            this.guardando = false;
+            this.envioIndeterminado = true;
+            this.estadoMensaje = "ProveedorId y TerceroId no coinciden";
+            this.estadoDetalle =
+              `El CRUD resolvió TerceroId ${terceroId}; MID devolvió ${String(respuesta.Data.TerceroId)}. No se precargó el proveedor.`;
+            return;
+          }
           try {
-            const colecciones = mapearColeccionesConsultaProveedorMid(
-              respuesta.Data,
+            const proveedorActivo = validarProveedorActivoCompatibleMid(
+              respuesta,
+              terceroId,
+              "NATURAL",
             );
-            this.proveedorPersistido = respuesta.Data;
-            this.proveedorMidId = id;
+            if (!proveedorActivo.valido) {
+              this.guardando = false;
+              this.envioIndeterminado = true;
+              this.estadoMensaje = "No se pudo confirmar el proveedor activo";
+              this.estadoDetalle = proveedorActivo.detalle;
+              return;
+            }
+            if (proveedorActivo.proveedorId !== id) {
+              this.guardando = false;
+              this.envioIndeterminado = true;
+              this.estadoMensaje = "ProveedorId y TerceroId no coinciden";
+              this.estadoDetalle =
+                `La consulta por TerceroId ${this.terceroMidId} devolvió ProveedorId ${proveedorActivo.proveedorId}, no ${id}. No se precargó el proveedor.`;
+              return;
+            }
+            const proveedorPersistido =
+              normalizarConsultaProveedorPorTerceroMid(respuesta.Data);
+            const colecciones = mapearColeccionesConsultaProveedorMid(
+              proveedorPersistido,
+            );
+            this.proveedorPersistido = proveedorPersistido;
             this.contactosMid = colecciones.contactos;
             this.cuentasBancariasMid = colecciones.cuentasBancarias;
+            this.cuentaBancariaEditandoId =
+              colecciones.cuentasBancarias.length === 1
+                ? colecciones.cuentasBancarias[0]?.Id
+                : undefined;
             this.documentosMid = colecciones.documentos;
-            this.envioIndeterminado = false;
-            this.personaNaturalForm.patchValue(
-              mapearConsultaPersonaNaturalMid(respuesta.Data),
-              { emitEvent: false },
-            );
+            this.aplicarConsultaPersonaNatural(proveedorPersistido);
             this.hayCambiosPendientes = false;
             this.registroParcial = true;
-            this.estadoMensaje = "Información recuperada parcialmente del MID";
+            this.estadoMensaje = "Información recuperada parcialmente";
             this.estadoDetalle = [
+              `ProveedorId: ${id}. TerceroId: ${this.terceroMidId}.`,
               resultado.detalle,
-              "Solo se reconstruyen los campos disponibles en el contrato escribible actual.",
+              "Solo se reconstruyen los campos disponibles en el contrato de consulta.",
+              "La identificación activa se resolvió por Activo=true y menor Id; sus valores permanecen inmutables en edición.",
             ].filter(Boolean).join(" ");
           } catch (error) {
             this.envioIndeterminado = true;
@@ -951,11 +1792,12 @@ export class RegistroPersonaNaturalComponent implements OnInit {
           }
         },
         error: (error: unknown) => {
-          const resultado = resumirErrorMid(error, "consulta");
           this.guardando = false;
           this.envioIndeterminado = true;
-          this.estadoMensaje = resultado.mensaje;
-          this.estadoDetalle = resultado.detalle;
+          this.estadoMensaje = "No se pudo preparar el proveedor para editar";
+          this.estadoDetalle = error instanceof Error
+            ? error.message
+            : "Error no identificado al consultar el CRUD de proveedores.";
         },
       });
   }
@@ -981,12 +1823,20 @@ export class RegistroPersonaNaturalComponent implements OnInit {
   // =========================================================
 
   continuar(): void {
-    if (this.guardando || this.envioIndeterminado) {
+    if (this.guardando) {
+      return;
+    }
+    if (this.operacionContratoPendienteMid) {
+      this.reconciliarOperacionContratoMid(true);
+      return;
+    }
+    if (this.envioIndeterminado) {
       return;
     }
     if (!this.validarPasoActual()) {
       this.marcarPasoActualComoTouched();
-      this.guardarPasoActual(false);
+      this.estadoMensaje = "Revise los campos obligatorios del paso";
+      this.estadoDetalle = "No se envió información al MID porque el paso no es válido.";
       return;
     }
 
@@ -996,7 +1846,14 @@ export class RegistroPersonaNaturalComponent implements OnInit {
   }
 
   finalizarRegistro(): void {
-    if (this.guardando || this.envioIndeterminado) {
+    if (this.guardando) {
+      return;
+    }
+    if (this.operacionContratoPendienteMid) {
+      this.reconciliarOperacionContratoMid(false);
+      return;
+    }
+    if (this.envioIndeterminado) {
       return;
     }
     if (this.personaNaturalForm.invalid) {
@@ -1026,6 +1883,24 @@ export class RegistroPersonaNaturalComponent implements OnInit {
   }
 
   private guardarPasoActual(avanzar: boolean): void {
+    if (this.operacionContratoPendienteMid) {
+      this.reconciliarOperacionContratoMid(avanzar);
+      return;
+    }
+    if (this.envioIndeterminado) {
+      this.estadoMensaje = "La operación sigue sin confirmación";
+      this.estadoDetalle =
+        "No se repetirá la escritura mientras no exista un identificador consultable en el MID.";
+      return;
+    }
+    if (this.currentStep === 1) {
+      this.guardarDatosBasicosMid(avanzar);
+      return;
+    }
+    if (this.currentStep === 2) {
+      this.guardarCuentaBancariaMid(avanzar);
+      return;
+    }
     if (this.reconciliacionPendiente && this.proveedorMidId) {
       this.reconciliarProveedor(
         this.proveedorMidId,
@@ -1047,6 +1922,14 @@ export class RegistroPersonaNaturalComponent implements OnInit {
       return;
     }
 
+    if (this.currentStep >= 4) {
+      this.estadoMensaje = "Paso pendiente de integración";
+      this.estadoDetalle =
+        "Este paso no corresponde a Datos básicos ni Cuenta bancaria y no se envió al MID.";
+      this.hayCambiosPendientes = true;
+      return;
+    }
+
     let solicitud: Observable<RespuestaMid>;
     let omisiones: string[];
     let operacion: "registro" | "actualizacion" =
@@ -1064,7 +1947,8 @@ export class RegistroPersonaNaturalComponent implements OnInit {
         omisiones = mapeo.omisiones;
         operacion = "registro";
       } else {
-        if (!this.proveedorMidId || !this.proveedorPersistido) {
+        const proveedorPersistido = this.proveedorPersistido;
+        if (!this.proveedorMidId || !proveedorPersistido) {
           this.estadoMensaje = "No se puede actualizar sin reconciliar el proveedor";
           this.estadoDetalle =
             "Consulte el estado del registro en el MID antes de continuar.";
@@ -1113,7 +1997,7 @@ export class RegistroPersonaNaturalComponent implements OnInit {
         };
         const mapeo = mapearActualizacionPersonaNaturalMid(
           formularioPaso,
-          this.proveedorPersistido,
+          proveedorPersistido,
         );
         solicitud = this.gestionPersonasMidService.actualizarPersonaNatural(
           mapeo.payload,
@@ -1184,16 +2068,257 @@ export class RegistroPersonaNaturalComponent implements OnInit {
     });
   }
 
+  private reconciliarOperacionContratoMid(avanzar: boolean): void {
+    const terceroId = this.terceroMidId;
+    const proveedorId = this.proveedorMidId;
+    const operacionPendiente = this.operacionContratoPendienteMid;
+    if (
+      operacionPendiente === undefined
+      || (terceroId === undefined && proveedorId === undefined)
+    ) {
+      this.envioIndeterminado = true;
+      this.estadoMensaje = "La operación sigue sin confirmación";
+      this.estadoDetalle =
+        "No hay identificadores suficientes para consultar el estado en los servicios disponibles. No se repetirá la escritura.";
+      return;
+    }
+
+    this.guardando = true;
+    this.estadoMensaje = "Verificando el estado de la operación";
+    this.estadoDetalle = "Se consultará el MID antes de permitir otro envío.";
+    let consultaTercero$: Observable<RespuestaMid>;
+    if (terceroId !== undefined) {
+      consultaTercero$ =
+        this.gestionPersonasMidService.consultarPorTercero(terceroId);
+    } else if (proveedorId !== undefined) {
+      consultaTercero$ = this.proveedoresCrudService
+        .obtenerTerceroId(proveedorId)
+        .pipe(
+          switchMap((terceroResuelto) => {
+            this.terceroMidId = terceroResuelto;
+            return this.gestionPersonasMidService.consultarPorTercero(
+              terceroResuelto,
+            );
+          }),
+        );
+    } else {
+      this.guardando = false;
+      this.envioIndeterminado = true;
+      this.estadoMensaje = "La operación sigue sin confirmación";
+      this.estadoDetalle =
+        "No hay identificadores suficientes para consultar el estado. No se repetirá la escritura.";
+      return;
+    }
+
+    consultaTercero$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (respuesta) => {
+          try {
+            const terceroIdConsultado = this.terceroMidId;
+            if (terceroIdConsultado === undefined) {
+              throw new Error(
+                "CRUD no resolvió un TerceroId antes de consultar el MID.",
+              );
+            }
+            if (
+              !respuesta.Success
+              || respuesta.Status !== "200"
+              || !respuesta.Data
+              || respuesta.MetaData?.Errors?.length
+            ) {
+              throw new Error(
+                `La consulta no confirmó el estado de la operación (Status ${respuesta.Status}): ${respuesta.Message}`,
+              );
+            }
+            if (respuesta.Data.TerceroId !== terceroIdConsultado) {
+              throw new Error(
+                `MID devolvió TerceroId ${String(respuesta.Data.TerceroId)}; se esperaba ${terceroIdConsultado}.`,
+              );
+            }
+            const validacion = validarProveedorActivoCompatibleMid(
+              respuesta,
+              terceroIdConsultado,
+              "NATURAL",
+            );
+            if (!validacion.valido) {
+              throw new Error(validacion.detalle);
+            }
+            if (
+              this.proveedorMidId !== undefined
+              && validacion.proveedorId !== this.proveedorMidId
+            ) {
+              throw new Error(
+                `La consulta devolvió ProveedorId ${validacion.proveedorId}, no ${this.proveedorMidId}.`,
+              );
+            }
+
+            const proveedorPersistido =
+              normalizarConsultaProveedorPorTerceroMid(respuesta.Data);
+            const colecciones = mapearColeccionesConsultaProveedorMid(
+              proveedorPersistido,
+            );
+            if (operacionPendiente === "datos-basicos") {
+              if (this.datosBasicosEsperadosMid === undefined) {
+                throw new Error(
+                  "No se conservó el payload de datos básicos que quedó sin confirmar.",
+                );
+              }
+              const formularioPersistido =
+                mapearConsultaPersonaNaturalMid(proveedorPersistido);
+              const payloadPersistido = this.esEdicionProveedor
+                ? mapearActualizacionDatosBasicosNaturalMid(
+                  formularioPersistido,
+                  proveedorPersistido,
+                )
+                : mapearDatosBasicosNaturalMid(formularioPersistido);
+              if (
+                JSON.stringify(payloadPersistido)
+                !== JSON.stringify(this.datosBasicosEsperadosMid)
+              ) {
+                throw new Error(
+                  "La consulta no confirma los mismos datos básicos que se enviaron.",
+                );
+              }
+            } else {
+              const esperado = this.cuentaBancariaEsperadaMid;
+              if (!esperado || !Array.isArray(respuesta.Data["CuentaBancaria"])) {
+                throw new Error(
+                  "La consulta no devolvió una lista completa de cuentas bancarias.",
+                );
+              }
+              if (esperado.TerceroId !== terceroIdConsultado) {
+                throw new Error(
+                  "El payload bancario pendiente no corresponde al TerceroId consultado.",
+                );
+              }
+              if (
+                esperado.ContactoPago !== undefined
+                || esperado.AutorizacionGiro !== undefined
+              ) {
+                throw new Error(
+                  "La consulta disponible no permite confirmar ContactoPago o AutorizacionGiro.",
+                );
+              }
+              const cuentaEsperada = esperado.CuentaBancaria[0];
+              if (!cuentaEsperada) {
+                throw new Error(
+                  "No se conservó la cuenta bancaria que quedó sin confirmar.",
+                );
+              }
+              const cuentaIdEsperada =
+                cuentaEsperada.Id ?? this.cuentaBancariaEditandoId;
+              const coincidencias = colecciones.cuentasBancarias.filter(
+                (cuenta) =>
+                  cuenta.EntidadBancariaId === cuentaEsperada.EntidadBancariaId
+                  && cuenta.TipoCuentaId === cuentaEsperada.TipoCuentaId
+                  && cuenta.NumeroCuenta === cuentaEsperada.NumeroCuenta
+                  && (
+                    cuentaEsperada.MontoCapitalAutorizado === undefined
+                    || cuenta.MontoCapitalAutorizado
+                      === cuentaEsperada.MontoCapitalAutorizado
+                  )
+                  && (
+                    cuentaIdEsperada === undefined
+                    || cuenta.Id === cuentaIdEsperada
+                  ),
+              );
+              if (
+                coincidencias.length !== 1
+                || coincidencias[0].Id === undefined
+              ) {
+                throw new Error(
+                  "La consulta no confirma una única cuenta con los datos enviados; no se repetirá el registro.",
+                );
+              }
+              this.cuentaBancariaEditandoId = coincidencias[0].Id;
+              this.cuentaBancariaRegistrada = true;
+            }
+
+            this.proveedorPersistido = this.proveedorPersistido
+              ? combinarProveedorMidMaterializado(
+                this.proveedorPersistido,
+                proveedorPersistido,
+              )
+              : proveedorPersistido;
+            this.proveedorMidId = validacion.proveedorId;
+            this.conservarProveedorActualEnRuta(validacion.proveedorId);
+            this.contactosMid = colecciones.contactos;
+            this.cuentasBancariasMid = colecciones.cuentasBancarias;
+            this.documentosMid = colecciones.documentos;
+            if (!this.esEdicionProveedor) {
+              this.esEdicionProveedor = true;
+              for (const ruta of [
+                "identificacion.primerNombre",
+                "identificacion.segundoNombre",
+                "identificacion.primerApellido",
+                "identificacion.segundoApellido",
+                "identificacion.tipoDocumento",
+                "identificacion.confirmarTipoDocumento",
+                "identificacion.numeroDocumento",
+                "identificacion.confirmarNumeroDocumento",
+                "identificacion.paisNacimiento",
+              ]) {
+                this.personaNaturalForm.get(ruta)?.disable({ emitEvent: false });
+              }
+            }
+            this.operacionContratoPendienteMid = undefined;
+            this.reconciliacionPendiente = false;
+            this.respuestaPendienteReconciliacionMid = undefined;
+            this.datosBasicosEsperadosMid = undefined;
+            this.cuentaBancariaEsperadaMid = undefined;
+            this.envioIndeterminado = false;
+            this.hayCambiosPendientes = false;
+            this.guardando = false;
+            this.estadoMensaje = "Operación confirmada por el MID";
+            this.estadoDetalle =
+              "La consulta confirma los datos enviados; no se repitió la escritura.";
+            if (avanzar) {
+              this.currentStep =
+                operacionPendiente === "datos-basicos" ? 2 : 3;
+            }
+          } catch (error) {
+            this.guardando = false;
+            this.envioIndeterminado = true;
+            this.reconciliacionPendiente = true;
+            this.estadoMensaje = "La operación sigue sin confirmación";
+            this.estadoDetalle = [
+              error instanceof Error
+                ? error.message
+                : "No se pudo validar la respuesta de consulta.",
+              "No se repetirá la escritura mientras el MID no permita confirmar su resultado.",
+            ].join(" ");
+          }
+        },
+        error: (error: unknown) => {
+          const resultado = resumirErrorMid(error, "consulta");
+          this.guardando = false;
+          this.envioIndeterminado = true;
+          this.reconciliacionPendiente = true;
+          this.estadoMensaje = "La operación sigue sin confirmación";
+          this.estadoDetalle = `${resultado.detalle} No se repetirá la escritura.`;
+        },
+      });
+  }
+
   private reconciliarProveedor(
     id: number,
     avanzar: boolean,
     omisiones: string[],
   ): void {
+    const terceroId = this.terceroMidId;
+    if (terceroId === undefined) {
+      this.guardando = false;
+      this.reconciliacionPendiente = true;
+      this.estadoMensaje = "No se puede reconciliar sin un TerceroId resuelto";
+      this.estadoDetalle = "No se consultó nuevamente el proveedor en el MID.";
+      return;
+    }
     this.guardando = true;
     this.estadoMensaje = "Reconciliando con el MID";
-    this.estadoDetalle = `Consultando el proveedor ${id} antes de continuar.`;
+    this.estadoDetalle = `Consultando el TerceroId ${terceroId} antes de continuar.`;
     this.gestionPersonasMidService
-      .consultarProveedor(id)
+      .consultarPorTercero(terceroId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (respuesta) => {
@@ -1205,7 +2330,6 @@ export class RegistroPersonaNaturalComponent implements OnInit {
           if (
             !respuesta.Success
             || !respuesta.Data
-            || respuesta.Data.Id !== id
           ) {
             this.guardando = false;
             this.reconciliacionPendiente = true;
@@ -1213,24 +2337,52 @@ export class RegistroPersonaNaturalComponent implements OnInit {
             this.estadoDetalle = resultado.detalle;
             return;
           }
+          if (respuesta.Data.TerceroId !== terceroId) {
+            this.guardando = false;
+            this.reconciliacionPendiente = true;
+            this.estadoMensaje = "ProveedorId y TerceroId no coinciden";
+            this.estadoDetalle =
+              `MID devolvió TerceroId ${String(respuesta.Data.TerceroId)}; se esperaba ${terceroId}.`;
+            return;
+          }
 
           try {
+            const proveedorActivo = validarProveedorActivoCompatibleMid(
+              respuesta,
+              terceroId,
+              "NATURAL",
+            );
+            if (
+              !proveedorActivo.valido
+              || proveedorActivo.proveedorId !== id
+            ) {
+              this.guardando = false;
+              this.reconciliacionPendiente = true;
+              this.estadoMensaje = "No se pudo confirmar el proveedor activo";
+              this.estadoDetalle = proveedorActivo.valido
+                ? `La consulta por TerceroId ${terceroId} devolvió ProveedorId ${proveedorActivo.proveedorId}, no ${id}.`
+                : proveedorActivo.detalle;
+              return;
+            }
+            const proveedorPersistido =
+              normalizarConsultaProveedorPorTerceroMid(respuesta.Data);
             const colecciones = mapearColeccionesConsultaProveedorMid(
-              respuesta.Data,
+              proveedorPersistido,
             );
             this.proveedorPersistido = this.proveedorPersistido
               ? combinarProveedorMidMaterializado(
                 this.proveedorPersistido,
-                respuesta.Data,
+                proveedorPersistido,
               )
-              : respuesta.Data;
+              : proveedorPersistido;
             this.contactosMid = colecciones.contactos;
             this.cuentasBancariasMid = colecciones.cuentasBancarias;
+            this.cuentaBancariaEditandoId =
+              colecciones.cuentasBancarias.length === 1
+                ? colecciones.cuentasBancarias[0]?.Id
+                : undefined;
             this.documentosMid = colecciones.documentos;
-            this.personaNaturalForm.patchValue(
-              mapearConsultaPersonaNaturalMid(respuesta.Data),
-              { emitEvent: false },
-            );
+            this.aplicarConsultaPersonaNatural(proveedorPersistido);
           } catch (error) {
             this.guardando = false;
             this.reconciliacionPendiente = true;
@@ -1617,10 +2769,6 @@ export class RegistroPersonaNaturalComponent implements OnInit {
   }
 
   private sincronizarValidadoresDocumento(): void {
-    const tipoDocumento = this.personaNaturalForm.get(
-      "identificacion.tipoDocumento",
-    )?.value;
-
     const numeroDocumento = this.personaNaturalForm.get(
       "identificacion.numeroDocumento",
     );
@@ -1629,19 +2777,14 @@ export class RegistroPersonaNaturalComponent implements OnInit {
       "identificacion.confirmarNumeroDocumento",
     );
 
-    const validator =
-      ["CC", "CE"].includes(this.codigoTipoDocumento(tipoDocumento) ?? "")
-        ? Validators.pattern(RegistroPersonaNaturalComponent.SOLO_DIGITOS)
-        : Validators.pattern(RegistroPersonaNaturalComponent.ALFANUMERICO);
-
     numeroDocumento?.setValidators([
       Validators.required,
-      validator,
+      validarNumeroDocumentoNatural,
     ]);
 
     confirmarNumeroDocumento?.setValidators([
       Validators.required,
-      validator,
+      validarNumeroDocumentoNatural,
     ]);
 
     numeroDocumento?.updateValueAndValidity({

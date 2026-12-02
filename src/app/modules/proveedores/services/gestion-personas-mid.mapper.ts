@@ -1,3 +1,4 @@
+import { environment } from "../../../../environments/environment";
 import {
   ActualizarProveedorJuridicoMidPayload,
   ActualizarProveedorNaturalMidPayload,
@@ -14,6 +15,7 @@ import {
   ProveedorNaturalMid,
   ProveedorJuridicoMidActualizacion,
   ProveedorNaturalMidActualizacion,
+  RespuestaMid,
   TerceroMidActualizacion,
   TerceroMid,
 } from "./gestion-personas-mid.models";
@@ -134,6 +136,125 @@ function enteroNumericoOpcional(
   return valor;
 }
 
+export interface IdentificacionActivaMid extends Record<string, unknown> {
+  Id: number;
+  Numero: string;
+  TipoDocumentoId: number;
+}
+
+function idIdentificacionMid(valor: unknown, campo: string): number {
+  const id = typeof valor === "object" && valor !== null && !Array.isArray(valor)
+    ? registro(valor, campo)["Id"]
+    : valor;
+  return entero(id, campo, 1);
+}
+
+export function resolverIdentificacionActivaMid(
+  valor: unknown,
+): IdentificacionActivaMid {
+  if (!Array.isArray(valor)) {
+    throw new Error(
+      "La consulta MID no devolvió la lista de identificaciones activas.",
+    );
+  }
+
+  const activas = valor
+    .map((identificacion, indice) =>
+      registro(identificacion, `DatosIdentificacion[${indice}]`)
+    )
+    .filter((identificacion) => identificacion["Activo"] === true)
+    .map((identificacion) => {
+      const id = idIdentificacionMid(
+        identificacion["Id"],
+        "DatosIdentificacion.Id",
+      );
+      const numero = identificacion["Numero"];
+      if (typeof numero !== "string" || numero.trim().length === 0) {
+        throw new Error(
+          "La identificación activa no devolvió un Numero válido.",
+        );
+      }
+      const tipoDocumentoId = idIdentificacionMid(
+        identificacion["TipoDocumentoId"],
+        "DatosIdentificacion.TipoDocumentoId",
+      );
+      return {
+        ...identificacion,
+        Id: id,
+        Numero: numero,
+        TipoDocumentoId: tipoDocumentoId,
+      };
+    })
+    .sort((primera, segunda) => primera.Id - segunda.Id);
+
+  if (activas.length === 0) {
+    throw new Error(
+      "La consulta MID no devolvió una identificación con Activo=true.",
+    );
+  }
+  if (
+    activas.length > 1
+    && activas[0]["Id"] === activas[1]["Id"]
+    && (
+      activas[0]["Numero"] !== activas[1]["Numero"]
+      || activas[0]["TipoDocumentoId"] !== activas[1]["TipoDocumentoId"]
+    )
+  ) {
+    throw new Error(
+      "La consulta MID devolvió identificaciones activas ambiguas con el mismo Id.",
+    );
+  }
+  return activas[0];
+}
+
+export function normalizarConsultaProveedorPorTerceroMid(
+  datos: ProveedorMidMaterializado,
+): ProveedorMidMaterializado {
+  const terceroId = enteroNumericoOpcional(
+    datos["TerceroId"],
+    "TerceroId",
+    1,
+  );
+  if (terceroId === undefined) {
+    throw new Error("La consulta MID no devolvió un TerceroId válido.");
+  }
+  const proveedor = registro(datos["Proveedor"], "Proveedor");
+  const proveedorId = idMaterializado(proveedor, "Id", "Proveedor");
+  const tipoProveedorId = idMaterializado(
+    proveedor,
+    "TipoProveedor",
+    "Proveedor",
+  );
+  const datosBasicos = registro(datos["DatosBasicos"], "DatosBasicos");
+  const terceroIdDatosBasicos = enteroNumericoOpcional(
+    datosBasicos["Id"],
+    "DatosBasicos.Id",
+    1,
+  );
+  if (terceroIdDatosBasicos !== terceroId) {
+    throw new Error(
+      "El TerceroId consultado no coincide con DatosBasicos.Id.",
+    );
+  }
+  const identificaciones = datos["DatosIdentificacion"];
+  resolverIdentificacionActivaMid(identificaciones);
+  return {
+    ...datos,
+    Id: proveedorId,
+    TerceroId: terceroId,
+    Proveedor: {
+      ...proveedor,
+      TipoProveedor: tipoProveedorId,
+    },
+    Tercero: {
+      ...datosBasicos,
+      DatosIdentificacion: identificaciones,
+    },
+    ProveedorNatural: datos["ProveedorNatural"],
+    ProveedorJuridico: datos["ProveedorJuridico"],
+  };
+}
+
 function fechaOpcional(
   datos: Record<string, unknown>,
   campo: string,
@@ -208,22 +329,6 @@ function agregarTexto(
   }
 }
 
-function primeraRelacion(
-  datos: Record<string, unknown>,
-  campo: string,
-): Record<string, unknown> | undefined {
-  const valor = datos[campo];
-  if (valor === undefined || valor === null) {
-    return undefined;
-  }
-  if (!Array.isArray(valor)) {
-    throw new Error(`La relación ${campo} no tiene el formato documentado.`);
-  }
-  return valor.length === 0
-    ? undefined
-    : registro(valor[0], campo);
-}
-
 function agregarEntero(
   destino: Record<string, unknown>,
   datos: Record<string, unknown>,
@@ -288,6 +393,114 @@ function registrosRelacion(
   return valor.map((elemento, indice) =>
     registro(elemento, `${campo}[${indice}]`),
   );
+}
+
+function relacionUnica(
+  datos: Record<string, unknown>,
+  campo: string,
+): Record<string, unknown> | undefined {
+  const relaciones = registrosRelacion(datos, campo);
+  return relaciones.length === 1 ? relaciones[0] : undefined;
+}
+
+export type ResultadoValidacionProveedorActivoMid =
+  | { valido: true; proveedorId: number }
+  | { valido: false; detalle: string };
+
+export function validarProveedorActivoCompatibleMid(
+  respuesta: RespuestaMid,
+  terceroId: number,
+  tipoEsperado: "NATURAL" | "JURIDICA",
+): ResultadoValidacionProveedorActivoMid {
+  const datos = respuesta.Data;
+  if (respuesta.Status !== "200") {
+    return {
+      valido: false,
+      detalle: `La consulta del MID no está completa (${respuesta.Status}); no se usará para confirmar el proveedor ni sus cuentas.`,
+    };
+  }
+  if (!respuesta.Success || !datos) {
+    return {
+      valido: false,
+      detalle: `El MID no confirmó la consulta del proveedor (${respuesta.Status}): ${respuesta.Message}`,
+    };
+  }
+  if (datos["TerceroId"] !== terceroId) {
+    return {
+      valido: false,
+      detalle: "La consulta MID no corresponde al TerceroId solicitado.",
+    };
+  }
+  if (respuesta.MetaData?.Errors?.some(
+    (error) => error.path === "Proveedor" && error.kind === "ambiguous_match",
+  )) {
+    return {
+      valido: false,
+      detalle: "El MID reportó varios proveedores asociados; no se puede escoger uno de forma segura.",
+    };
+  }
+  if (respuesta.MetaData?.Errors?.length) {
+    return {
+      valido: false,
+      detalle: "La consulta del MID contiene errores de materialización; no se usará para confirmar el proveedor ni sus cuentas.",
+    };
+  }
+
+  const valorProveedor = datos["Proveedor"];
+  if (
+    typeof valorProveedor !== "object"
+    || valorProveedor === null
+    || Array.isArray(valorProveedor)
+  ) {
+    const bloqueoCaracterizacion = tipoEsperado === "JURIDICA"
+      ? "No se ejecutó la caracterización: falta confirmar el consentimiento válido y el TipoConformacionId legal requerido."
+      : "No se ejecutó la caracterización: falta confirmar el consentimiento válido para esta operación.";
+    return {
+      valido: false,
+      detalle: `El MID no reporta un proveedor asociado. ${bloqueoCaracterizacion} No se enviará la cuenta hasta confirmar el estado activo.`,
+    };
+  }
+  const proveedor = valorProveedor as Record<string, unknown>;
+  if (proveedor["Activo"] !== true) {
+    return {
+      valido: false,
+      detalle: proveedor["Activo"] === false
+        ? "El proveedor está inactivo. El MID no lo reactiva mediante caracterización; no se enviará la cuenta."
+        : "La consulta MID no confirmó Data.Proveedor.Activo=true; no se enviará la cuenta.",
+    };
+  }
+  const tipoProveedor = datos["TipoProveedor"];
+  if (tipoProveedor === undefined || tipoProveedor === null) {
+    return {
+      valido: false,
+      detalle: "La consulta MID no devolvió la clasificación del proveedor.",
+    };
+  }
+  if (tipoProveedor !== "NATURAL" && tipoProveedor !== "JURIDICA") {
+    return {
+      valido: false,
+      detalle: `La consulta MID devolvió una clasificación de proveedor inválida: ${tipoProveedor}.`,
+    };
+  }
+  if (tipoProveedor !== tipoEsperado) {
+    return {
+      valido: false,
+      detalle: `El proveedor activo no es compatible con el tipo ${tipoEsperado}.`,
+    };
+  }
+
+  const proveedorId = proveedor["Id"];
+  if (
+    typeof proveedorId !== "number"
+    || !Number.isSafeInteger(proveedorId)
+    || proveedorId <= 0
+  ) {
+    return {
+      valido: false,
+      detalle: "El proveedor activo no devolvió un ProveedorId válido.",
+    };
+  }
+  return { valido: true, proveedorId };
 }
 
 export function mapearColeccionesConsultaProveedorMid(
@@ -414,46 +627,44 @@ export function mapearConsultaPersonaNaturalMid(
   const afiliacionesFinanzas: Record<string, unknown> = {};
   const actividadDeclaracion: Record<string, unknown> = {};
   const tributario: Record<string, unknown> = {};
-  const documento = primeraRelacion(tercero, "DatosIdentificacion");
 
   agregarTexto(identificacion, tercero, "PrimerNombre", "primerNombre");
   agregarTexto(identificacion, tercero, "SegundoNombre", "segundoNombre");
   agregarTexto(identificacion, tercero, "PrimerApellido", "primerApellido");
   agregarTexto(identificacion, tercero, "SegundoApellido", "segundoApellido");
+  const documento = resolverIdentificacionActivaMid(
+    tercero["DatosIdentificacion"],
+  );
+  identificacion["numeroDocumento"] = documento.Numero;
+  identificacion["confirmarNumeroDocumento"] = documento.Numero;
+  identificacion["tipoDocumento"] = documento.TipoDocumentoId;
+  identificacion["confirmarTipoDocumento"] = documento.TipoDocumentoId;
+  const ciudadExpedicion = enteroNumericoOpcional(
+    documento["CiudadExpedicion"],
+    "DatosIdentificacion.CiudadExpedicion",
+    1,
+  );
+  if (ciudadExpedicion !== undefined) {
+    identificacion["ciudadExpedicion"] = ciudadExpedicion;
+  }
+  const fechaExpedicion = fechaOpcional(
+    documento,
+    "FechaExpedicion",
+  );
+  if (fechaExpedicion !== undefined) {
+    identificacion["fechaExpedicion"] = fechaExpedicion;
+  }
+  const digitoVerificacion = enteroNumericoOpcional(
+    documento["DigitoVerificacion"] ?? documento["DigitoVerficacion"],
+    "DatosIdentificacion.DigitoVerificacion",
+    0,
+  );
+  if (digitoVerificacion !== undefined) {
+    identificacion["dv"] = String(digitoVerificacion);
+  }
   const fechaNacimiento = fechaOpcional(tercero, "FechaNacimiento");
   if (fechaNacimiento !== undefined) {
     identificacion["fechaNacimiento"] = fechaNacimiento;
-  }
-  if (documento) {
-    agregarTexto(identificacion, documento, "Numero", "numeroDocumento");
-    agregarEntero(
-      identificacion,
-      documento,
-      "TipoDocumentoId",
-      "tipoDocumento",
-      1,
-    );
-    agregarEntero(
-      identificacion,
-      documento,
-      "CiudadExpedicion",
-      "ciudadExpedicion",
-      1,
-    );
-    agregarTexto(
-      identificacion,
-      documento,
-      "FechaExpedicion",
-      "fechaExpedicion",
-    );
-    const digitoVerificacion = enteroNumericoOpcional(
-      documento["DigitoVerficacion"],
-      "DigitoVerficacion",
-      0,
-    );
-    if (digitoVerificacion !== undefined) {
-      identificacion["dv"] = String(digitoVerificacion);
-    }
   }
 
   agregarEntero(
@@ -479,7 +690,7 @@ export function mapearConsultaPersonaNaturalMid(
   if (experienciaProfesional !== undefined) {
     experiencia["experienciaProfesional"] = experienciaProfesional;
   }
-  const cuenta = primeraRelacion(datos, "CuentaBancaria");
+  const cuenta = relacionUnica(datos, "CuentaBancaria");
   if (cuenta) {
     agregarEntero(
       afiliacionesFinanzas,
@@ -547,21 +758,30 @@ export function mapearConsultaPersonaJuridicaMid(
   const tercero = registroOpcional(datos["Tercero"], "Tercero") ?? {};
   const detalle = esModalidad(datos, "ProveedorJuridico") ?? {};
   const formulario: Record<string, unknown> = {};
-  const documento = primeraRelacion(tercero, "DatosIdentificacion");
-  const cuenta = primeraRelacion(datos, "CuentaBancaria");
+  const cuenta = relacionUnica(datos, "CuentaBancaria");
+  const documento = resolverIdentificacionActivaMid(
+    tercero["DatosIdentificacion"],
+  );
+  if (documento.TipoDocumentoId !== environment.MID_TIPO_DOCUMENTO_NIT) {
+    throw new Error(
+      "La identificación activa consultada no corresponde al tipo documental NIT configurado.",
+    );
+  }
+  const digitoVerificacion = enteroNumericoOpcional(
+    documento["DigitoVerificacion"] ?? documento["DigitoVerficacion"],
+    "DatosIdentificacion.DigitoVerificacion",
+    0,
+  );
+  if (digitoVerificacion === undefined) {
+    throw new Error(
+      "La identificación activa consultada no devolvió el dígito de verificación del NIT.",
+    );
+  }
 
   agregarTexto(formulario, tercero, "NombreCompleto", "razonSocial");
-  if (documento) {
-    agregarTexto(formulario, documento, "Numero", "nit");
-    const digitoVerificacion = enteroNumericoOpcional(
-      documento["DigitoVerficacion"],
-      "DigitoVerficacion",
-      0,
-    );
-    if (digitoVerificacion !== undefined) {
-      formulario["digitoVerificacion"] = String(digitoVerificacion);
-    }
-  }
+  formulario["nit"] = documento.Numero;
+  formulario["nitConfirmacion"] = documento.Numero;
+  formulario["digitoVerificacion"] = String(digitoVerificacion);
   agregarEntero(formulario, detalle, "ProcedenciaEmpresaId", "procedencia", 1);
   agregarEntero(
     formulario,
@@ -626,7 +846,12 @@ function baseActualizacion(
     "Proveedor.TerceroId",
     1,
   );
-  const tipoProveedor = idMaterializado(datos, "TipoProveedor", "Proveedor");
+  const proveedor = registro(datos["Proveedor"], "Proveedor");
+  const tipoProveedor = idMaterializado(
+    proveedor,
+    "TipoProveedor",
+    "Proveedor",
+  );
   const tercero = registroOpcional(datos["Tercero"], "Tercero");
   const terceroIdMaterializado = tercero
     ? enteroNumericoOpcional(tercero["Id"], "Tercero.Id", 1) ?? terceroId
@@ -691,6 +916,7 @@ export function mapearActualizacionPersonaNaturalMid(
     "Los campos omitidos no se borran; el contrato no define el uso de null para limpiar valores.",
   ];
   let camposActualizados = 0;
+  let camposBancariosActualizados = 0;
 
   for (const [campoFormulario, campoMid] of [
     ["primerNombre", "PrimerNombre"],
@@ -764,7 +990,7 @@ export function mapearActualizacionPersonaNaturalMid(
     camposActualizados += 1;
   }
 
-  const cuentaConsultada = primeraRelacion(datosConsultados, "CuentaBancaria");
+  const cuentaConsultada = relacionUnica(datosConsultados, "CuentaBancaria");
   const cuentaId = cuentaConsultada
     ? idMaterializado(cuentaConsultada, "Id", "CuentaBancaria")
     : undefined;
@@ -778,7 +1004,7 @@ export function mapearActualizacionPersonaNaturalMid(
   );
   if (entidadBancariaId !== undefined) {
     cuentaBancaria.EntidadBancariaId = entidadBancariaId;
-    camposActualizados += 1;
+    camposBancariosActualizados += 1;
   }
   const tipoCuentaId = enteroNumericoOpcional(
     finanzas["tipoCuenta"],
@@ -787,12 +1013,12 @@ export function mapearActualizacionPersonaNaturalMid(
   );
   if (tipoCuentaId !== undefined) {
     cuentaBancaria.TipoCuentaId = tipoCuentaId;
-    camposActualizados += 1;
+    camposBancariosActualizados += 1;
   }
   const numeroCuenta = textoActualizacion(finanzas, "numeroCuentaBancaria");
   if (numeroCuenta !== undefined) {
     cuentaBancaria.NumeroCuenta = numeroCuenta;
-    camposActualizados += 1;
+    camposBancariosActualizados += 1;
   }
   const montoCapitalAutorizado = enteroOpcional(
     finanzas["capitalAutorizadoPatrimonio"],
@@ -801,9 +1027,15 @@ export function mapearActualizacionPersonaNaturalMid(
   );
   if (montoCapitalAutorizado !== undefined) {
     cuentaBancaria.MontoCapitalAutorizado = montoCapitalAutorizado;
-    camposActualizados += 1;
+    camposBancariosActualizados += 1;
   }
-  if (cuentaId === undefined && Object.keys(cuentaBancaria).length === 0) {
+  if (cuentaId !== undefined) {
+    camposActualizados += camposBancariosActualizados;
+  } else if (camposBancariosActualizados > 0) {
+    omisiones.push(
+      "CuentaBancaria omitida: no se pudo identificar una cuenta existente única; no se enviará sin Id.",
+    );
+  } else {
     omisiones.push(
       "CuentaBancaria omitida: el paso no contiene los campos bancarios para crearla.",
     );
@@ -815,6 +1047,11 @@ export function mapearActualizacionPersonaNaturalMid(
   camposActualizados += actividades.length;
 
   if (camposActualizados === 0) {
+    if (camposBancariosActualizados > 0) {
+      throw new Error(
+        "No se puede actualizar la cuenta bancaria sin un ID único de cuenta consultado en el MID.",
+      );
+    }
     throw new Error(
       "No hay campos compatibles con el MID para actualizar en Persona Natural.",
     );
@@ -836,7 +1073,7 @@ export function mapearActualizacionPersonaNaturalMid(
   if (descripcionPortafolio !== undefined) {
     payload.DescripcionPortafolio = descripcionPortafolio;
   }
-  if (Object.keys(cuentaBancaria).length > (cuentaId === undefined ? 0 : 1)) {
+  if (cuentaId !== undefined && camposBancariosActualizados > 0) {
     payload.CuentaBancaria = [cuentaBancaria];
   } else if (cuentaId !== undefined) {
     omisiones.push(
@@ -859,7 +1096,7 @@ export function mapearActualizacionPersonaJuridicaMid(
 ): MapeoPayloadMid<ActualizarProveedorJuridicoMidPayload> {
   const formulario = registro(valorFormulario, "persona jurídica");
   const base = baseActualizacion(datosConsultados, "ProveedorJuridico");
-  const cuentaConsultada = primeraRelacion(datosConsultados, "CuentaBancaria");
+  const cuentaConsultada = relacionUnica(datosConsultados, "CuentaBancaria");
   const tercero: TerceroMidActualizacion = {};
   const detalle: ProveedorJuridicoMidActualizacion = {};
   if (base.TerceroIdMaterializado !== undefined) {
@@ -875,6 +1112,7 @@ export function mapearActualizacionPersonaJuridicaMid(
     "Los campos omitidos no se borran; el contrato no define el uso de null para limpiar valores.",
   ];
   let camposActualizados = 0;
+  let camposBancariosActualizados = 0;
 
   const razonSocial = textoActualizacion(formulario, "razonSocial");
   if (razonSocial !== undefined) {
@@ -933,7 +1171,7 @@ export function mapearActualizacionPersonaJuridicaMid(
   );
   if (entidadBancariaId !== undefined) {
     cuentaBancaria.EntidadBancariaId = entidadBancariaId;
-    camposActualizados += 1;
+    camposBancariosActualizados += 1;
   }
   const tipoCuentaId = enteroNumericoOpcional(
     formulario["tipoCuenta"],
@@ -942,12 +1180,12 @@ export function mapearActualizacionPersonaJuridicaMid(
   );
   if (tipoCuentaId !== undefined) {
     cuentaBancaria.TipoCuentaId = tipoCuentaId;
-    camposActualizados += 1;
+    camposBancariosActualizados += 1;
   }
   const numeroCuenta = textoActualizacion(formulario, "numeroCuenta");
   if (numeroCuenta !== undefined) {
     cuentaBancaria.NumeroCuenta = numeroCuenta;
-    camposActualizados += 1;
+    camposBancariosActualizados += 1;
   }
   const montoCapitalAutorizado = enteroOpcional(
     formulario["capitalAutorizado"],
@@ -956,9 +1194,15 @@ export function mapearActualizacionPersonaJuridicaMid(
   );
   if (montoCapitalAutorizado !== undefined) {
     cuentaBancaria.MontoCapitalAutorizado = montoCapitalAutorizado;
-    camposActualizados += 1;
+    camposBancariosActualizados += 1;
   }
-  if (cuentaId === undefined && Object.keys(cuentaBancaria).length === 0) {
+  if (cuentaId !== undefined) {
+    camposActualizados += camposBancariosActualizados;
+  } else if (camposBancariosActualizados > 0) {
+    omisiones.push(
+      "CuentaBancaria omitida: no se pudo identificar una cuenta existente única; no se enviará sin Id.",
+    );
+  } else {
     omisiones.push(
       "CuentaBancaria omitida: el paso no contiene los campos bancarios para crearla.",
     );
@@ -972,6 +1216,11 @@ export function mapearActualizacionPersonaJuridicaMid(
     camposActualizados += actividades.length;
   }
   if (camposActualizados === 0) {
+    if (camposBancariosActualizados > 0) {
+      throw new Error(
+        "No se puede actualizar la cuenta bancaria sin un ID único de cuenta consultado en el MID.",
+      );
+    }
     throw new Error(
       "No hay campos compatibles con el MID para actualizar en Persona Jurídica.",
     );
@@ -993,7 +1242,7 @@ export function mapearActualizacionPersonaJuridicaMid(
   if (descripcionPortafolio !== undefined) {
     payload.DescripcionPortafolio = descripcionPortafolio;
   }
-  if (Object.keys(cuentaBancaria).length > (cuentaId === undefined ? 0 : 1)) {
+  if (cuentaId !== undefined && camposBancariosActualizados > 0) {
     payload.CuentaBancaria = [cuentaBancaria];
   } else if (cuentaId !== undefined) {
     omisiones.push(

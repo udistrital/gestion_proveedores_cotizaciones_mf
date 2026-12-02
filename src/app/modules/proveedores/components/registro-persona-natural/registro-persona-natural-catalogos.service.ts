@@ -159,6 +159,39 @@ export class RegistroPersonaNaturalCatalogosService {
     );
   }
 
+  obtenerPadre(idHijo: number, codigoTipoPadre: 'D' | 'P'): Observable<number | null> {
+    return this.consultar(
+      `${this.ubicacionesUrl}/relacion_lugares`,
+      `LugarHijoId.Id:${idHijo}`,
+      false,
+    ).pipe(
+      map(relaciones => {
+        const padres = new Set<number>();
+        for (const relacion of relaciones) {
+          const padre = this.objeto(relacion['LugarPadreId']);
+          const hijo = this.objeto(relacion['LugarHijoId']);
+          const tipoPadre = this.objeto(padre?.['TipoLugarId']);
+          const tipoRelacion = this.objeto(relacion['TipoRelacionLugarId']);
+          const padreId = padre?.['Id'];
+          if (
+            relacion['Activo'] !== false
+            && tipoRelacion?.['CodigoAbreviacion'] === 'CON'
+            && hijo?.['Id'] === idHijo
+            && padre
+            && padre['Activo'] !== false
+            && tipoPadre?.['CodigoAbreviacion'] === codigoTipoPadre
+            && typeof padreId === 'number'
+            && Number.isSafeInteger(padreId)
+            && padreId > 0
+          ) {
+            padres.add(padreId);
+          }
+        }
+        return padres.size === 1 ? [...padres][0] : null;
+      }),
+    );
+  }
+
   private complementaria(codigoGrupo: string): Observable<OpcionNatural[]> {
     return this.opciones(
       `${this.tercerosUrl}/info_complementaria`,

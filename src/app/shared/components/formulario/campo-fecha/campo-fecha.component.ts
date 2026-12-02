@@ -144,6 +144,11 @@ export class CampoFechaComponent implements ControlValueAccessor, OnInit {
     return this.invalido && !!control?.hasError("matDatepickerParse");
   }
 
+  get errorFechaFutura(): boolean {
+    const control = this.ngControl?.control;
+    return this.invalido && !!control?.hasError("fechaFutura");
+  }
+
   // ── Conversión ISO ↔ Date ───────────────────────────────────────────────
 
   private desdeIso(valor: string | null): Date | null {
