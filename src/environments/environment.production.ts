@@ -45,9 +45,27 @@ export const environment = {
     SOLICITUD: ["JEFE_DEPENDENCIA", "ORDENADOR_DEL_GASTO"],
   },
 
-  /* Tipos de documento del gestor documental (documents_crud). */
+  /*
+   * Tipos de documento del gestor documental (documentos_crud). Definen la
+   * ruta en Nuxeo y se envían en `IdTipoDocumento` al subir el archivo.
+   */
   TIPO_DOCUMENTO: {
     PROVEEDORES: 207,
     COTIZACIONES: 208,
+  },
+
+  /*
+   * Tipos de documento de soporte en parametros_crud. Se guardan
+   * en `proveedores.documento.tipo_documento_id`.
+   *
+   * Catálogo: Gestión de Proveedores / TIP_DOC_PROV.
+   * IDs creados en el parametros_crud de intranet de pruebas. Si producción
+   * usa otra base de parámetros, confirmar los IDs con
+   * agora_documentacion/docs/tipo-documento-proveedores/03_verificacion_tipo_documento_proveedores.sql.
+   */
+  TIPO_DOCUMENTO_PROVEEDOR: {
+    RUT: 8451,
+    RUP: 8452,
+    DECLARACION_RENTA: 8453,
   },
 };

@@ -19,9 +19,9 @@ import {
  * Referencias documentales contra `gestion_proveedores_crud`.
  *
  * La tabla `documento` identifica cada soporte con
- * `ProveedorId + TipoDocumentoId + TipoSoporte`. Eso permite que un proveedor
- * tenga RUT, RUP y declaración de renta sin duplicados ni sobreescritura entre
- * soportes distintos.
+ * `ProveedorId + TipoDocumentoId`, donde `TipoDocumentoId` es el id de
+ * `parametros.parametro` (RUT, RUP o DECLARACION_RENTA). No se usa el id 207
+ * del gestor documental: ese solo define la ruta de Nuxeo al subir el archivo.
  */
 @Injectable({
   providedIn: "root",
@@ -31,6 +31,7 @@ export class DocumentoProveedorService {
 
   guardar(input: ReferenciaDocumentoInput): Observable<ReferenciaGuardada> {
     this.validarProveedor(input.proveedorId);
+    this.validarTipoDocumento(input.tipoDocumentoId);
     const payload = this.crearPayload(input);
 
     return defer(() =>
@@ -43,6 +44,7 @@ export class DocumentoProveedorService {
     input: ReferenciaDocumentoInput,
   ): Observable<ReferenciaGuardada> {
     this.validarProveedor(input.proveedorId);
+    this.validarTipoDocumento(input.tipoDocumentoId);
     const payload = {
       ...this.crearPayload(input),
       Id: Number(documentoId),
@@ -63,10 +65,9 @@ export class DocumentoProveedorService {
   guardarOActualizar(
     input: ReferenciaDocumentoInput,
   ): Observable<ReferenciaGuardada> {
-    return this.buscarPorSoporte(
+    return this.buscarPorTipoDocumento(
       input.proveedorId,
       input.tipoDocumentoId,
-      input.tipoSoporte,
     ).pipe(
       switchMap((documentos) => {
         const existente = this.seleccionarDocumento(documentos);
@@ -84,10 +85,9 @@ export class DocumentoProveedorService {
         if (!this.esConflicto(error)) {
           return throwError(() => error);
         }
-        return this.buscarPorSoporte(
+        return this.buscarPorTipoDocumento(
           input.proveedorId,
           input.tipoDocumentoId,
-          input.tipoSoporte,
         ).pipe(
           switchMap((documentos) => {
             const existente = this.seleccionarDocumento(documentos);
@@ -109,32 +109,39 @@ export class DocumentoProveedorService {
   consultar(
     proveedorId: number,
     tipoDocumentoId?: number,
-    tipoSoporte?: string,
   ): Observable<DocumentoProveedorCrud[]> {
     this.validarProveedor(proveedorId);
+    if (tipoDocumentoId !== undefined) {
+      this.validarTipoDocumento(tipoDocumentoId);
+    }
     const partes = [
       `proveedor_id:${proveedorId}`,
       tipoDocumentoId !== undefined
         ? `tipo_documento_id:${tipoDocumentoId}`
         : null,
-      tipoSoporte ? `tipo_soporte:${tipoSoporte}` : null,
       "activo:true",
     ].filter((parte): parte is string => !!parte);
 
-    return this.consultarQuery(partes.join(","));
+    /*
+     * Se ordena ascendente por Id para que, si existieran duplicados
+     * históricos del mismo tipo, el último documento asignado al control sea
+     * el más reciente.
+     */
+    return this.consultarQuery(partes.join(",")).pipe(
+      map((documentos) => [...documentos].sort((a, b) => a.Id - b.Id)),
+    );
   }
 
   /** Busca el soporte incluyendo filas inactivas, para poder reactivarlas. */
-  buscarPorSoporte(
+  buscarPorTipoDocumento(
     proveedorId: number,
     tipoDocumentoId: number,
-    tipoSoporte: string,
   ): Observable<DocumentoProveedorCrud[]> {
     this.validarProveedor(proveedorId);
+    this.validarTipoDocumento(tipoDocumentoId);
     const query = [
       `proveedor_id:${proveedorId}`,
       `tipo_documento_id:${tipoDocumentoId}`,
-      `tipo_soporte:${tipoSoporte}`,
     ].join(",");
 
     return this.consultarQuery(query).pipe(
@@ -176,12 +183,7 @@ export class DocumentoProveedorService {
   private crearPayload(input: ReferenciaDocumentoInput): Record<string, unknown> {
     return {
       TipoDocumentoId: input.tipoDocumentoId,
-      TipoSoporte: input.tipoSoporte,
-      NuxeoId: input.nuxeoId,
       Enlace: input.enlace,
-      Nombre: input.nombre,
-      Descripcion: input.descripcion,
-      Tamano: input.tamano,
       ProveedorId: { Id: input.proveedorId },
       UsuarioCreacionId: input.usuarioCreacionId,
       UsuarioModificacionId: input.usuarioModificacionId,
@@ -213,12 +215,20 @@ export class DocumentoProveedorService {
 
   private esConflicto(error: unknown): boolean {
     const status = (error as { status?: number } | null)?.status;
-    return status === 400 || status === 409;
+    return status === 409;
   }
 
   private validarProveedor(proveedorId: number): void {
     if (!Number.isSafeInteger(proveedorId) || proveedorId <= 0) {
       throw new Error("El ProveedorId debe ser un entero positivo.");
+    }
+  }
+
+  private validarTipoDocumento(tipoDocumentoId: number): void {
+    if (!Number.isSafeInteger(tipoDocumentoId) || tipoDocumentoId <= 0) {
+      throw new Error(
+        "El TipoDocumentoId debe ser el id de parametros_crud del soporte.",
+      );
     }
   }
 

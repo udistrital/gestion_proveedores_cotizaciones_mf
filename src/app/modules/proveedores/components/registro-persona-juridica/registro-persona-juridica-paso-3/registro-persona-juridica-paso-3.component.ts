@@ -3,7 +3,6 @@ import { FormGroup } from "@angular/forms";
 import { MatDialog } from "@angular/material/dialog";
 import { DocumentoPreviewComponent } from "src/app/shared/components/documento-preview/documento-preview.component";
 import { base64ABlob, descargarBlob } from "src/app/shared/utils/archivo.util";
-import { environment } from "src/environments/environment";
 import { DocumentosRegistroService } from "../../../services/documentos-registro.service";
 
 /** Tamaño máximo por soporte, alineado con el tipo de documento 207. */
@@ -23,8 +22,6 @@ export class RegistroPersonaJuridicaPaso3Component {
   /** Errores de validación local independientes por soporte. */
   errorRut: string | null = null;
   errorRup: string | null = null;
-
-  readonly tipoDocumentoId = environment.TIPO_DOCUMENTO.PROVEEDORES;
 
   constructor(private readonly dialog: MatDialog) {}
 
@@ -197,7 +194,7 @@ export class RegistroPersonaJuridicaPaso3Component {
     this.emitirCambio();
 
     void this.documentosService
-      .subir(control, archivo, this.tipoDocumentoId, descripcion)
+      .subir(control, archivo, descripcion)
       .then(() => this.emitirCambio());
   }
 

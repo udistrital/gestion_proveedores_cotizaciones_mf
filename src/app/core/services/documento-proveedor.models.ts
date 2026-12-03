@@ -5,16 +5,16 @@ export interface ArchivoNuxeo {
   [clave: string]: unknown;
 }
 
-/** Documento tal como lo devuelve `gestion_proveedores_crud`. */
+/**
+ * Documento tal como lo devuelve `gestion_proveedores_crud`.
+ *
+ * `TipoDocumentoId` es el id de `parametros.parametro` del tipo de soporte
+ * (RUT, RUP o DECLARACION_RENTA), no el id 207 del gestor documental.
+ */
 export interface DocumentoProveedorCrud {
   Id: number;
   TipoDocumentoId: number;
-  TipoSoporte: string;
-  NuxeoId?: number | null;
   Enlace: string;
-  Nombre?: string | null;
-  Descripcion?: string | null;
-  Tamano?: number | null;
   ProveedorId: number | { Id: number };
   Activo: boolean;
   FechaCreacion: string;
@@ -26,13 +26,9 @@ export interface DocumentoProveedorCrud {
 /** Datos necesarios para crear o actualizar una referencia documental. */
 export interface ReferenciaDocumentoInput {
   proveedorId: number;
+  /** Id de `parametros.parametro` (RUT, RUP o DECLARACION_RENTA). */
   tipoDocumentoId: number;
-  tipoSoporte: string;
   enlace: string;
-  nuxeoId?: number;
-  nombre?: string;
-  descripcion?: string;
-  tamano?: number;
   usuarioCreacionId?: number | null;
   usuarioModificacionId?: number | null;
 }

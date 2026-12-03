@@ -12,23 +12,24 @@ import { NuxeoService } from "src/app/core/services/nuxeo.service";
 import { UserService } from "src/app/core/services/user.service";
 import { environment } from "src/environments/environment";
 import {
-  CONTROL_POR_SOPORTE,
-  SOPORTE_POR_CONTROL,
-  TipoSoporteDocumento,
+  controlDeTipoDocumento,
+  tipoDocumentoDeControl,
 } from "./documentos-soportes.const";
 
 export type EstadoCargaDocumento = "subiendo" | "cargado" | "error";
 
 export interface DocumentoRegistro {
   control: string;
-  tipoSoporte?: string;
   nombre: string;
   tamano: number;
+  /**
+   * Id de `parametros.parametro` (RUT, RUP o DECLARACION_RENTA). Es el valor
+   * que se persiste en `proveedores.documento.tipo_documento_id`.
+   */
   tipoDocumentoId: number;
   descripcion: string;
   archivo?: File;
   base64?: string;
-  nuxeoId?: number;
   enlace?: string;
   documentoId?: string | number;
   usuarioCreacionId?: number | null;
@@ -57,7 +58,6 @@ export class DocumentosRegistroService {
   private readonly solicitudes = new Map<string, number>();
   private contexto: ContextoDocumentosRegistro | null = null;
   private proveedorCargado?: number;
-  private tipoDocumentoCargado?: number;
   private usuarioActualId?: number | null;
 
   readonly documentos = this.documentosState.asReadonly();
@@ -167,16 +167,28 @@ export class DocumentosRegistroService {
   async subir(
     control: string,
     archivo: File,
-    tipoDocumentoId: number,
     descripcion: string,
   ): Promise<void> {
     const contexto = this.contexto;
-    const tipoSoporte = this.soporteDeControl(control);
+    const tipoDocumentoId = tipoDocumentoDeControl(control);
+
+    if (tipoDocumentoId === null) {
+      this.actualizar(control, {
+        control,
+        nombre: archivo.name,
+        tamano: archivo.size,
+        tipoDocumentoId: 0,
+        descripcion,
+        archivo,
+        estado: "error",
+        error: "No hay un tipo de documento configurado para este soporte.",
+      });
+      return;
+    }
 
     if (!contexto) {
       this.actualizar(control, {
         control,
-        tipoSoporte,
         nombre: archivo.name,
         tamano: archivo.size,
         tipoDocumentoId,
@@ -193,7 +205,6 @@ export class DocumentosRegistroService {
 
     this.actualizar(control, {
       control,
-      tipoSoporte,
       nombre: archivo.name,
       tamano: archivo.size,
       tipoDocumentoId,
@@ -204,7 +215,6 @@ export class DocumentosRegistroService {
       error: undefined,
       documentoId: previo?.documentoId,
       enlace: undefined,
-      nuxeoId: undefined,
     });
 
     let archivoNuxeo: ArchivoNuxeo | null = null;
@@ -213,7 +223,7 @@ export class DocumentosRegistroService {
       const respuesta = await firstValueFrom(
         this.nuxeoService.guardarArchivos([
           {
-            IdTipoDocumento: tipoDocumentoId,
+            IdTipoDocumento: environment.TIPO_DOCUMENTO.PROVEEDORES,
             nombre: archivo.name,
             descripcion,
             file: archivo,
@@ -222,6 +232,7 @@ export class DocumentosRegistroService {
               nombre_original: archivo.name,
               tamano: archivo.size,
               tipo_registro: contexto.tipoRegistro,
+              tipo_documento_proveedor_id: tipoDocumentoId,
               numero_identificacion:
                 contexto.numeroDocumentoIdentificacion
                 ?? contexto.claveRegistro,
@@ -244,12 +255,8 @@ export class DocumentosRegistroService {
 
       if (contexto.proveedorId !== undefined) {
         documentoId = await this.guardarReferencia(
-          archivoNuxeo,
+          archivoNuxeo.Enlace,
           tipoDocumentoId,
-          tipoSoporte,
-          archivo.name,
-          descripcion,
-          archivo.size,
           previo?.documentoId,
           previo?.usuarioCreacionId,
         );
@@ -260,10 +267,8 @@ export class DocumentosRegistroService {
       }
 
       this.actualizar(control, {
-        tipoSoporte,
         estado: "cargado",
         enlace: archivoNuxeo.Enlace,
-        nuxeoId: archivoNuxeo.Id,
         documentoId,
         error: undefined,
       });
@@ -275,7 +280,6 @@ export class DocumentosRegistroService {
       this.actualizar(control, {
         estado: "error",
         enlace: archivoNuxeo?.Enlace,
-        nuxeoId: archivoNuxeo?.Id,
         error: archivoNuxeo?.Enlace
           ? this.mensajeErrorReferencia()
           : this.mensajeError(error),
@@ -305,15 +309,8 @@ export class DocumentosRegistroService {
 
       try {
         const documentoId = await this.guardarReferencia(
-          {
-            Id: documento.nuxeoId ?? 0,
-            Enlace: documento.enlace,
-          },
+          documento.enlace,
           documento.tipoDocumentoId,
-          documento.tipoSoporte ?? this.soporteDeControl(control),
-          documento.nombre,
-          documento.descripcion,
-          documento.tamano,
           documento.documentoId,
           documento.usuarioCreacionId,
         );
@@ -339,12 +336,7 @@ export class DocumentosRegistroService {
       return;
     }
 
-    await this.subir(
-      control,
-      documento.archivo,
-      documento.tipoDocumentoId,
-      documento.descripcion,
-    );
+    await this.subir(control, documento.archivo, documento.descripcion);
   }
 
   /** Devuelve el base64 del documento para el visor (Nuxeo o archivo local). */
@@ -411,9 +403,17 @@ export class DocumentosRegistroService {
     }
 
     const proveedor = this.contexto.proveedorId;
+    /*
+     * Solo se persisten los documentos nuevos, los que quedaron sin
+     * ProveedorId y los que fallaron. Los documentos ya cargados y sin cambios
+     * no se vuelven a actualizar para no alterar su auditoría.
+     */
     const pendientes = Object.values(this.documentosState()).filter(
       (documento) =>
-        !!documento.enlace && documento.estado !== "subiendo",
+        !!documento.enlace
+        && documento.estado !== "subiendo"
+        && (documento.documentoId === undefined
+          || documento.estado === "error"),
     );
 
     if (proveedor === undefined) {
@@ -435,16 +435,19 @@ export class DocumentosRegistroService {
     const resultados = await Promise.all(
       pendientes.map(async (documento) => {
         try {
+          if (
+            !Number.isSafeInteger(documento.tipoDocumentoId)
+            || documento.tipoDocumentoId <= 0
+          ) {
+            throw new Error(
+              "No hay un tipo de documento de proveedores configurado para este soporte.",
+            );
+          }
+
           const input: ReferenciaDocumentoInput = {
             proveedorId: proveedor,
             tipoDocumentoId: documento.tipoDocumentoId,
-            tipoSoporte:
-              documento.tipoSoporte ?? this.soporteDeControl(documento.control),
             enlace: documento.enlace as string,
-            nuxeoId: documento.nuxeoId,
-            nombre: documento.nombre,
-            descripcion: documento.descripcion,
-            tamano: documento.tamano,
             usuarioCreacionId:
               documento.usuarioCreacionId !== undefined
                 ? documento.usuarioCreacionId
@@ -528,27 +531,20 @@ export class DocumentosRegistroService {
     this.solicitudes.clear();
     this.documentosState.set({});
     this.proveedorCargado = undefined;
-    this.tipoDocumentoCargado = undefined;
     this.cargandoExistentesState.set(false);
     this.errorCargandoExistentesState.set(null);
   }
 
   /**
    * Carga las referencias activas del proveedor y reconstruye el estado del
-   * paso 3. Se ejecuta una vez por proveedor/tipo de documento.
+   * paso 3. Se ejecuta una vez por proveedor.
    */
-  async cargarExistentes(
-    proveedorId?: number,
-    tipoDocumentoId = environment.TIPO_DOCUMENTO.PROVEEDORES,
-  ): Promise<void> {
+  async cargarExistentes(proveedorId?: number): Promise<void> {
     const proveedor = proveedorId ?? this.contexto?.proveedorId;
     if (proveedor === undefined) {
       return;
     }
-    if (
-      this.proveedorCargado === proveedor
-      && this.tipoDocumentoCargado === tipoDocumentoId
-    ) {
+    if (this.proveedorCargado === proveedor) {
       return;
     }
 
@@ -557,13 +553,16 @@ export class DocumentosRegistroService {
 
     try {
       const documentos = await firstValueFrom(
-        this.documentoProveedorService.consultar(proveedor, tipoDocumentoId),
+        this.documentoProveedorService.consultar(proveedor),
       );
       const actuales = { ...this.documentosState() };
+      const tipoRegistro = this.contexto?.tipoRegistro ?? "P_NATURAL";
 
       for (const documento of documentos) {
-        const control =
-          CONTROL_POR_SOPORTE[documento.TipoSoporte as TipoSoporteDocumento];
+        const control = controlDeTipoDocumento(
+          documento.TipoDocumentoId,
+          tipoRegistro,
+        );
         if (!control) {
           continue;
         }
@@ -578,7 +577,6 @@ export class DocumentosRegistroService {
 
       this.documentosState.set(actuales);
       this.proveedorCargado = proveedor;
-      this.tipoDocumentoCargado = tipoDocumentoId;
     } catch (error) {
       console.error("No se pudieron cargar los documentos existentes:", error);
       this.errorCargandoExistentesState.set(
@@ -595,12 +593,10 @@ export class DocumentosRegistroService {
   ): DocumentoRegistro {
     return {
       control,
-      tipoSoporte: documento.TipoSoporte,
-      nombre: documento.Nombre ?? "Documento",
-      tamano: documento.Tamano ?? 0,
+      nombre: this.nombrePorDefecto(control),
+      tamano: 0,
       tipoDocumentoId: documento.TipoDocumentoId,
-      descripcion: documento.Descripcion ?? "",
-      nuxeoId: documento.NuxeoId ?? undefined,
+      descripcion: this.descripcionPorDefecto(control),
       enlace: documento.Enlace,
       documentoId: documento.Id,
       usuarioCreacionId: documento.UsuarioCreacionId,
@@ -610,12 +606,8 @@ export class DocumentosRegistroService {
   }
 
   private async guardarReferencia(
-    archivo: ArchivoNuxeo,
+    enlace: string,
     tipoDocumentoId: number,
-    tipoSoporte: string,
-    nombre: string,
-    descripcion: string,
-    tamano: number,
     documentoId?: string | number,
     usuarioCreacionId?: number | null,
   ): Promise<string | number | undefined> {
@@ -628,12 +620,7 @@ export class DocumentosRegistroService {
     const input: ReferenciaDocumentoInput = {
       proveedorId: proveedor,
       tipoDocumentoId,
-      tipoSoporte,
-      enlace: archivo.Enlace,
-      nuxeoId: archivo.Id,
-      nombre,
-      descripcion,
-      tamano,
+      enlace,
       usuarioCreacionId:
         usuarioCreacionId !== undefined ? usuarioCreacionId : usuarioId,
       usuarioModificacionId: usuarioId,
@@ -662,9 +649,34 @@ export class DocumentosRegistroService {
     return this.usuarioActualId;
   }
 
-  private soporteDeControl(control: string): string {
-    return SOPORTE_POR_CONTROL[control as keyof typeof SOPORTE_POR_CONTROL]
-      ?? control;
+  /** Nombre visible cuando el CRUD solo devuelve el UUID del documento. */
+  private nombrePorDefecto(control: string): string {
+    switch (control) {
+      case "rutArchivo":
+        return "RUT.pdf";
+      case "certificadoRup":
+      case "rupArchivo":
+        return "RUP.pdf";
+      case "declaracionRentaArchivo":
+        return "Declaración de renta.pdf";
+      default:
+        return "Documento.pdf";
+    }
+  }
+
+  /** Descripción funcional para el visor de documentos recuperados. */
+  private descripcionPorDefecto(control: string): string {
+    switch (control) {
+      case "rutArchivo":
+        return "Registro Único Tributario (RUT) del proveedor";
+      case "certificadoRup":
+      case "rupArchivo":
+        return "Certificado RUP del proveedor";
+      case "declaracionRentaArchivo":
+        return "Declaración de renta del proveedor";
+      default:
+        return "Documento del proveedor";
+    }
   }
 
   private actualizar(

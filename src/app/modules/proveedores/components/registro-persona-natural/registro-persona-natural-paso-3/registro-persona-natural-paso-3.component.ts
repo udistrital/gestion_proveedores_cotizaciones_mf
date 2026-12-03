@@ -6,7 +6,6 @@ import { MatIconModule } from "@angular/material/icon";
 import { DocumentoPreviewComponent } from "src/app/shared/components/documento-preview/documento-preview.component";
 import { base64ABlob, descargarBlob } from "src/app/shared/utils/archivo.util";
 import { SharedModule } from "src/app/shared/shared.module";
-import { environment } from "src/environments/environment";
 import { DocumentosRegistroService } from "../../../services/documentos-registro.service";
 
 const TAMANO_MAXIMO_PDF = 5 * 1024 * 1024;
@@ -50,8 +49,6 @@ export class RegistroPersonaNaturalPaso3Component {
   /** Pide volver al paso 1 para corregir la condición de declarante. */
   @Output()
   editarDeclaranteRenta = new EventEmitter<void>();
-
-  readonly tipoDocumentoId = environment.TIPO_DOCUMENTO.PROVEEDORES;
 
   constructor(private readonly dialog: MatDialog) {}
 
@@ -205,7 +202,7 @@ export class RegistroPersonaNaturalPaso3Component {
     );
 
     void this.documentosService
-      .subir(control, archivo, this.tipoDocumentoId, descripcion)
+      .subir(control, archivo, descripcion)
       .then(() => {
         const error = this.documentosService.error(control);
         if (error) {
