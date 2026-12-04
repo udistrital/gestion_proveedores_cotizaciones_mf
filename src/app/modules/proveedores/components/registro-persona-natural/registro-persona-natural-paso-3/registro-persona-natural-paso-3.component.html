@@ -108,6 +108,15 @@
               <mat-icon aria-hidden="true">cached</mat-icon>
               Reemplazar
             </button>
+            <button
+              class="boton-recto"
+              type="button"
+              [disabled]="estaSubiendo('declaracionRentaArchivo')"
+              (click)="quitarArchivo('declaracionRentaArchivo')"
+            >
+              <mat-icon aria-hidden="true">delete_outline</mat-icon>
+              Quitar
+            </button>
             <input
               #archivoRentaReemplazo
               type="file"
@@ -251,6 +260,15 @@
             <mat-icon aria-hidden="true">cached</mat-icon>
             Reemplazar
           </button>
+          <button
+            class="boton-recto"
+            type="button"
+            [disabled]="estaSubiendo('rutArchivo')"
+            (click)="quitarArchivo('rutArchivo')"
+          >
+            <mat-icon aria-hidden="true">delete_outline</mat-icon>
+            Quitar
+          </button>
           <input
             #archivoRutReemplazo
             type="file"
@@ -391,6 +409,15 @@
             >
               <mat-icon aria-hidden="true">cached</mat-icon>
               Reemplazar
+            </button>
+            <button
+              class="boton-recto"
+              type="button"
+              [disabled]="estaSubiendo('certificadoRup')"
+              (click)="quitarArchivo('certificadoRup')"
+            >
+              <mat-icon aria-hidden="true">delete_outline</mat-icon>
+              Quitar
             </button>
             <input
               #archivoRupReemplazo

@@ -135,13 +135,22 @@ function fechaOpcional(datos: Registro, campo: string): string | undefined {
   if (valor === undefined || valor === null || valor === "") {
     return undefined;
   }
-  if (typeof valor !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(valor)) {
+  if (typeof valor !== "string") {
     throw new Error(`El campo ${campo} debe tener formato AAAA-MM-DD.`);
   }
-  const fecha = new Date(`${valor}T00:00:00Z`);
+  /*
+   * El MID puede devolver la fecha como `YYYY-MM-DD` o como timestamp
+   * (`YYYY-MM-DDTHH:mm:ssZ`, `YYYY-MM-DD HH:mm:ss...`). El contrato del
+   * formulario solo admite la parte de fecha.
+   */
+  const fechaTexto = valor.length > 10 ? valor.slice(0, 10) : valor;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaTexto)) {
+    throw new Error(`El campo ${campo} debe tener formato AAAA-MM-DD.`);
+  }
+  const fecha = new Date(`${fechaTexto}T00:00:00Z`);
   if (
     Number.isNaN(fecha.getTime())
-    || fecha.toISOString().slice(0, 10) !== valor
+    || fecha.toISOString().slice(0, 10) !== fechaTexto
   ) {
     throw new Error(`El campo ${campo} no contiene una fecha válida.`);
   }
@@ -151,10 +160,10 @@ function fechaOpcional(datos: Registro, campo: string): string | undefined {
     String(ahora.getMonth() + 1).padStart(2, "0"),
     String(ahora.getDate()).padStart(2, "0"),
   ].join("-");
-  if (valor > hoy) {
+  if (fechaTexto > hoy) {
     throw new Error(`El campo ${campo} no puede ser una fecha futura.`);
   }
-  return `${valor}T00:00:00Z`;
+  return `${fechaTexto}T00:00:00Z`;
 }
 
 function monto(valor: unknown, campo: string): number {

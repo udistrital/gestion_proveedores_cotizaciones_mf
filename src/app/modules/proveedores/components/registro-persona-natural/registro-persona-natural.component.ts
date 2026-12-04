@@ -598,7 +598,10 @@ export class RegistroPersonaNaturalComponent implements OnInit {
       // =======================================================
 
       afiliacionesFinanzas: this.fb.group({
-        pensionadoAsignacionRetiro: ["", Validators.required],
+        pensionadoAsignacionRetiro: this.fb.control<boolean | null>(
+          null,
+          Validators.required,
+        ),
 
         eps: ["", Validators.required],
         afp: ["", Validators.required],
@@ -1424,8 +1427,13 @@ export class RegistroPersonaNaturalComponent implements OnInit {
             this.ubicacionesPaso1Error = false;
             combinar(catalogos);
             this.cargarGeografiaInicial(catalogos.paises);
-            this.reaplicarConsultaMid();
-            terminar();
+            try {
+              this.reaplicarConsultaMid();
+            } catch (error) {
+              this.reportarErrorPrecargaConsulta(error);
+            } finally {
+              terminar();
+            }
           },
           error: () => {
             this.ubicacionesPaso1Error = true;
@@ -1452,8 +1460,13 @@ export class RegistroPersonaNaturalComponent implements OnInit {
             this.tercerosPaso1Cargados = true;
             combinar(catalogos);
             this.sincronizarValidadoresCondicionales();
-            this.reaplicarConsultaMid();
-            terminar();
+            try {
+              this.reaplicarConsultaMid();
+            } catch (error) {
+              this.reportarErrorPrecargaConsulta(error);
+            } finally {
+              terminar();
+            }
           },
           error: () => {
             fallos.push("catálogos de identificación, caracterización y tributario (Terceros)");
@@ -1488,7 +1501,11 @@ export class RegistroPersonaNaturalComponent implements OnInit {
         next: (catalogos) => {
           this.catalogosPaso2 = catalogos;
           this.estadoPaso2 = { cargando: false, error: null };
-          this.reaplicarConsultaMid();
+          try {
+            this.reaplicarConsultaMid();
+          } catch (error) {
+            this.reportarErrorPrecargaConsulta(error);
+          }
         },
         error: () => {
           this.estadoPaso2 = {
@@ -1978,6 +1995,21 @@ export class RegistroPersonaNaturalComponent implements OnInit {
     if (this.datosConsultaMid) {
       this.aplicarConsultaPersonaNatural(this.datosConsultaMid);
     }
+  }
+
+  /**
+   * La precarga de un proveedor existente no debe dejar el formulario en
+   * "Cargando catálogos…" si un dato histórico no se puede mapear. Se informa
+   * el problema y se permite completar o corregir los datos manualmente.
+   */
+  private reportarErrorPrecargaConsulta(error: unknown): void {
+    const mensaje = error instanceof Error
+      ? error.message
+      : "Error no identificado al precargar la consulta.";
+    console.error("No se pudo precargar la consulta del proveedor:", error);
+    this.estadoMensaje = "No se pudo precargar la información del proveedor";
+    this.estadoDetalle =
+      `${mensaje} Puede completar o corregir los datos manualmente.`;
   }
 
   ngOnInit(): void {

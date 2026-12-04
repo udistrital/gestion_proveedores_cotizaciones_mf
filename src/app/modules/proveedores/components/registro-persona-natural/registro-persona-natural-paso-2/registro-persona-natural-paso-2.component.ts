@@ -22,8 +22,8 @@ export class RegistroPersonaNaturalPaso2Component {
   @Output() reintentarCatalogos = new EventEmitter<void>();
 
   readonly opcionesSiNo = [
-    { value: "no", label: "No, cotizante activo" },
-    { value: "si", label: "Sí, pensionado" },
+    { value: false, label: "No, cotizante activo" },
+    { value: true, label: "Sí, pensionado" },
   ];
 
   /** Referencia estable para no recrear el arreglo en cada detección de cambios. */

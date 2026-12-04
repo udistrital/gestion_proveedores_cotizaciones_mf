@@ -265,10 +265,16 @@ function fechaOpcional(
   datos: Record<string, unknown>,
   campo: string,
 ): string | undefined {
-  const fecha = textoOpcional(datos, campo);
-  if (!fecha) {
+  const valor = textoOpcional(datos, campo);
+  if (!valor) {
     return undefined;
   }
+  /*
+   * El MID puede devolver la fecha como `YYYY-MM-DD` o como timestamp
+   * (`YYYY-MM-DDTHH:mm:ssZ`, `YYYY-MM-DD HH:mm:ss...`). El formulario solo
+   * admite la parte de fecha, así que se normaliza antes de validar.
+   */
+  const fecha = valor.length > 10 ? valor.slice(0, 10) : valor;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
     throw new Error(`El campo ${campo} debe tener formato AAAA-MM-DD.`);
   }
