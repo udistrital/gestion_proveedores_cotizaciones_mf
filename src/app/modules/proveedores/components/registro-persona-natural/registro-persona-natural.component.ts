@@ -1189,10 +1189,14 @@ export class RegistroPersonaNaturalComponent implements OnInit {
       this.estadoDetalle = "Esperando confirmación del servicio.";
       solicitud.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: (respuesta) => {
+          /*
+           * Solo la operación del paso 2 crea/actualiza la cuenta bancaria.
+           * El paso 1 (siguientePaso=2) no debe exigir CuentaBancaria.Id.
+           */
           const resultado = resumirRespuestaContratoMid(
             respuesta,
             operacion,
-            siguientePaso >= 2,
+            siguientePaso >= 3,
           );
           this.guardando = false;
           if (resultado.tipo !== "success") {
@@ -2898,9 +2902,15 @@ export class RegistroPersonaNaturalComponent implements OnInit {
     const resumen = this.construirResumenRadicacion(resultado);
     this.resumenRadicacion = resumen;
     this.registroCompletado = true;
+    /*
+     * La constancia se pinta desde una continuación async; forzamos la
+     * detección para mostrarla sin exigir otra interacción del usuario.
+     */
+    this.cdr.detectChanges();
     void this.calcularHashRadicacion(resumen).then((hash) => {
       if (this.resumenRadicacion === resumen) {
         this.resumenRadicacion = { ...resumen, hash };
+        this.cdr.detectChanges();
       }
     });
   }

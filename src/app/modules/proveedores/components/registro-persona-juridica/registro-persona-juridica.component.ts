@@ -1416,10 +1416,14 @@ export class RegistroPersonaJuridicaComponent implements OnInit {
     this.estadoDetalle = "Esperando confirmación del servicio.";
     solicitud.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (respuesta) => {
+        /*
+         * Solo la operación del paso 2 crea/actualiza la cuenta bancaria.
+         * El paso 1 (siguientePaso=2) no debe exigir CuentaBancaria.Id.
+         */
         const resultado = resumirRespuestaContratoMid(
           respuesta,
           operacion,
-          siguientePaso >= 2,
+          siguientePaso >= 3,
         );
         this.guardando = false;
         if (resultado.tipo !== "success") {
@@ -1936,10 +1940,17 @@ export class RegistroPersonaJuridicaComponent implements OnInit {
     this.esConstanciaEjemplo = false;
     this.resumenRadicacion = resumen;
     this.registroCompletado = true;
+    /*
+     * La constancia sustituye al formulario desde una continuación async
+     * (después de persistir documentos). Forzamos la detección para que el
+     * usuario vea el radicado sin tener que interactuar con la página.
+     */
+    this.cdr.detectChanges();
 
     void this.calcularHashRadicacion(resumen).then((hash) => {
       if (this.resumenRadicacion === resumen) {
         this.resumenRadicacion = { ...resumen, hash };
+        this.cdr.detectChanges();
       }
     });
   }
