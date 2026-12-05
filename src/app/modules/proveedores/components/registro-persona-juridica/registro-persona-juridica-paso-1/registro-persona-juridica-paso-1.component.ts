@@ -26,12 +26,19 @@ export class RegistroPersonaJuridicaPaso1Component {
   @Input() contactosMid: ContactoMid[] = [];
   @Input() catalogos: CatalogosPersonaJuridica | null = null;
   @Input() pais: OpcionLugar | null = null;
+  @Input() paises: OpcionLugar[] = [];
   @Input() departamentos: OpcionLugar[] = [];
   @Input() ciudades: OpcionLugar[] = [];
+  @Input() departamentosOrigen: OpcionLugar[] = [];
+  @Input() ciudadesOrigen: OpcionLugar[] = [];
   @Input() cargandoDepartamentos = false;
   @Input() cargandoCiudades = false;
+  @Input() cargandoDepartamentosOrigen = false;
+  @Input() cargandoCiudadesOrigen = false;
   @Input() errorDepartamentos: string | null = null;
   @Input() errorCiudades: string | null = null;
+  @Input() errorDepartamentosOrigen: string | null = null;
+  @Input() errorCiudadesOrigen: string | null = null;
   @Output() formularioChange = new EventEmitter<FormGroup>();
   @Output() reintentarDepartamentos = new EventEmitter<void>();
   @Output() reintentarCiudades = new EventEmitter<void>();
@@ -41,6 +48,28 @@ export class RegistroPersonaJuridicaPaso1Component {
 
   get opcionesProcedencia(): OpcionCatalogo[] {
     return this.catalogos?.procedencia ?? this.sinOpciones;
+  }
+
+  get esProcedenciaNacional(): boolean {
+    const id = this.formulario.get("procedencia")?.value;
+    const codigo = this.catalogos?.procedencia.find(
+      (opcion) => opcion.id === Number(id),
+    )?.codigo;
+    return (codigo ?? "").toUpperCase() === "NACIONAL";
+  }
+
+  get esDomicilioColombia(): boolean {
+    return this.esPaisColombia(this.formulario.get("paisDomicilio")?.value);
+  }
+
+  private esPaisColombia(id: unknown): boolean {
+    const pais = this.paises.find((opcion) => opcion.id === Number(id));
+    return !!pais
+      && pais.nombre
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .trim()
+        .toLowerCase() === "colombia";
   }
 
   get opcionesCargo(): OpcionCatalogo[] {

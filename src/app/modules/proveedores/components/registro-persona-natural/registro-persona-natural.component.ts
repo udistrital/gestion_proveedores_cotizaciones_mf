@@ -200,6 +200,27 @@ function validarMontoCapitalAutorizado(
     : { montoCapitalAutorizado: true };
 }
 
+function validarInteresAfc(
+  control: AbstractControl,
+): ValidationErrors | null {
+  const valor = control.value;
+  if (
+    valor === undefined
+    || valor === null
+    || (typeof valor === "string" && !valor.trim())
+  ) {
+    return null;
+  }
+  const interes = typeof valor === "number"
+    ? valor
+    : typeof valor === "string"
+      ? Number(valor)
+      : Number.NaN;
+  return Number.isFinite(interes) && interes >= 0 && interes <= 1
+    ? null
+    : { interesAfc: true };
+}
+
 @Component({
   selector: "app-registro-persona-natural",
   templateUrl: "./registro-persona-natural.component.html",
@@ -452,7 +473,7 @@ export class RegistroPersonaNaturalComponent implements OnInit {
 
           fechaNacimiento: ["", validarFechaNoFutura],
           genero: ["", Validators.required],
-          paisNacimiento: [""],
+          paisNacimiento: ["", Validators.required],
 
           perfilRolPrincipal: ["", Validators.required],
         },
@@ -491,6 +512,12 @@ export class RegistroPersonaNaturalComponent implements OnInit {
 
         estadoCivil: ["", Validators.required],
         discapacidad: ["", Validators.required],
+
+        dependienteHijoMejorEdad: this.fb.control(false),
+        dependienteHijoMenos23Estudiando: this.fb.control(false),
+        dependienteHijoMas23Discapacitado: this.fb.control(false),
+        dependienteConyuge: this.fb.control(false),
+        dependientePadreOHermano: this.fb.control(false),
       }),
 
       // =======================================================
@@ -519,6 +546,10 @@ export class RegistroPersonaNaturalComponent implements OnInit {
         responsableIva: this.fb.control<boolean | null>(null, Validators.required),
         resideFiscalmenteColombia: this.fb.control<boolean | null>(null, Validators.required),
         aportesPensionVoluntaria: this.fb.control<boolean | null>(null, Validators.required),
+        valorUvtPrepagada: ["", validarMontoCapitalAutorizado],
+        interesViviendaAfc: ["", validarInteresAfc],
+        valorAfc: ["", validarMontoCapitalAutorizado],
+        valorPensionVoluntaria: ["", validarMontoCapitalAutorizado],
       }),
 
       // =======================================================
@@ -526,6 +557,7 @@ export class RegistroPersonaNaturalComponent implements OnInit {
       // =======================================================
 
       residencia: this.fb.group({
+        paisResidencia: ["", Validators.required],
         departamentoResidencia: ["", Validators.required],
         ciudadMunicipioResidencia: ["", Validators.required],
 
@@ -536,6 +568,8 @@ export class RegistroPersonaNaturalComponent implements OnInit {
 
         interior1: [""],
         detalleInterior: [""],
+
+        direccionExterior: [""],
       }),
 
       // =======================================================
@@ -707,6 +741,60 @@ export class RegistroPersonaNaturalComponent implements OnInit {
       });
 
     this.personaNaturalForm
+      .get("caracterizacion.personasACargo")
+      ?.valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((personasACargo) => {
+        if (personasACargo === true) {
+          return;
+        }
+        for (const control of [
+          "dependienteHijoMejorEdad",
+          "dependienteHijoMenos23Estudiando",
+          "dependienteHijoMas23Discapacitado",
+          "dependienteConyuge",
+          "dependientePadreOHermano",
+        ]) {
+          this.caracterizacionForm.get(control)?.setValue(false, {
+            emitEvent: false,
+          });
+        }
+      });
+
+    for (const control of [
+      "tributario.medicinaPrepagada",
+      "tributario.cuentaAfc",
+      "tributario.aportesPensionVoluntaria",
+    ]) {
+      this.personaNaturalForm
+        .get(control)
+        ?.valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe(() => this.sincronizarValidadoresTributarios());
+    }
+
+    this.personaNaturalForm
+      .get("residencia.paisResidencia")
+      ?.valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.sincronizarValidadoresResidencia());
+
+    this.personaNaturalForm
+      .get("tributario.resideFiscalmenteColombia")
+      ?.valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((reside) => {
+        if (reside !== true) {
+          return;
+        }
+        const colombia = this.catalogosPaso1?.paises.find(
+          (pais) => this.normalizar(pais.nombre) === "colombia",
+        );
+        if (colombia) {
+          this.residenciaForm.get("paisResidencia")?.setValue(colombia.id, {
+            emitEvent: false,
+          });
+          this.sincronizarValidadoresResidencia();
+        }
+      });
+
+    this.personaNaturalForm
       .get("tributario.declaranteRenta")
       ?.valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
@@ -734,7 +822,11 @@ export class RegistroPersonaNaturalComponent implements OnInit {
       this.enlaces.ciudadesResidencia,
       "residencia.departamentoResidencia",
     );
-    this.suscribirEnlace(this.enlaces.departamentosResidencia);
+    this.enlazarGeografia(
+      this.enlaces.departamentosResidencia,
+      "residencia.paisResidencia",
+    );
+    this.sincronizarValidadoresTributarios();
   }
 
   private crearEnlace(
@@ -820,6 +912,7 @@ export class RegistroPersonaNaturalComponent implements OnInit {
     const paso1 = this.catalogosPaso1;
     const paso2 = this.catalogosPaso2;
     return {
+      paises: paso1?.paises ?? [],
       genero: paso1?.genero ?? [],
       perfilRolPrincipal: paso1?.perfilRolPrincipal ?? [],
       grupoEtnico: paso1?.grupoEtnico ?? [],
@@ -1578,14 +1671,22 @@ export class RegistroPersonaNaturalComponent implements OnInit {
     const colombia = paises.find(
       (pais) => this.normalizar(pais.nombre) === "colombia",
     );
+    let paisResidencia = valor("residencia.paisResidencia");
+    if (typeof paisResidencia !== "number" && colombia) {
+      this.residenciaForm.get("paisResidencia")?.setValue(colombia.id, {
+        emitEvent: false,
+      });
+      paisResidencia = colombia.id;
+    }
     this.enlaces.departamentosResidencia.entrada.next({
-      id: colombia?.id ?? "",
+      id: paisResidencia ?? "",
       limpiar: false,
     });
-    if (!colombia) {
+    if (!colombia && typeof paisResidencia !== "number") {
       this.geografia.departamentosResidencia.error =
-        "No se encontró Colombia en el catálogo de países; no es posible cargar los departamentos de residencia.";
+        "No se encontró Colombia en el catálogo de países; seleccione el país de residencia.";
     }
+    this.sincronizarValidadoresResidencia();
     if (this.ciudadExpedicionPendiente !== undefined) {
       this.solicitarRestauracionGeografiaExpedicion(
         this.ciudadExpedicionPendiente,
@@ -1759,12 +1860,19 @@ export class RegistroPersonaNaturalComponent implements OnInit {
     const colombia = this.catalogosPaso1?.paises.find(
       (pais) => this.normalizar(pais.nombre) === "colombia",
     );
-    if (colombia) {
+    const paisResidencia = this.personaNaturalForm.get(
+      "residencia.paisResidencia",
+    )?.value;
+    const paisResidenciaFinal =
+      typeof paisResidencia === "number" ? paisResidencia : colombia?.id;
+    if (typeof paisResidenciaFinal === "number") {
       this.enlaces.departamentosResidencia.entrada.next({
-        id: colombia.id,
+        id: paisResidenciaFinal,
         limpiar: false,
       });
     }
+    this.sincronizarValidadoresTributarios();
+    this.sincronizarValidadoresResidencia();
   }
 
   private normalizar(texto: unknown): string {
@@ -2196,7 +2304,9 @@ export class RegistroPersonaNaturalComponent implements OnInit {
     if (cambio) {
       ["declaracionRentaArchivo", "rutArchivo", "certificadoRup"].forEach(
         (control) => {
-          this.documentosForm.get(control)?.setValue(null);
+          this.documentosForm.get(control)?.setValue(null, {
+            emitEvent: false,
+          });
           this.documentosForm.get(control)?.markAsUntouched();
         },
       );
@@ -2357,6 +2467,10 @@ export class RegistroPersonaNaturalComponent implements OnInit {
     }
     if (this.personaNaturalForm.invalid) {
       this.personaNaturalForm.markAllAsTouched();
+      this.estadoMensaje = "Revise los campos obligatorios del registro";
+      this.estadoDetalle =
+        "No se envió la radicación porque el formulario tiene campos inválidos.";
+      return;
     }
 
     this.guardarPasoActual(false);
@@ -3297,6 +3411,64 @@ export class RegistroPersonaNaturalComponent implements OnInit {
     }
 
     numeroHijos?.updateValueAndValidity({ emitEvent: false });
+  }
+
+  private sincronizarValidadoresTributarios(): void {
+    const medicina = this.tributarioForm.get("medicinaPrepagada")?.value === true;
+    const afc = this.tributarioForm.get("cuentaAfc")?.value === true;
+    const pension = this.tributarioForm.get("aportesPensionVoluntaria")?.value === true;
+    this.aplicarRequerido("tributario.valorUvtPrepagada", medicina);
+    this.aplicarRequerido("tributario.interesViviendaAfc", afc);
+    this.aplicarRequerido("tributario.valorAfc", afc);
+    this.aplicarRequerido("tributario.valorPensionVoluntaria", pension);
+  }
+
+  private sincronizarValidadoresResidencia(): void {
+    if (!this.catalogosPaso1) {
+      return;
+    }
+    const colombia = this.esPaisColombia(
+      this.residenciaForm.get("paisResidencia")?.value,
+    );
+    for (const control of [
+      "departamentoResidencia",
+      "ciudadMunicipioResidencia",
+      "via",
+      "detalleVia",
+      "numeroCruce",
+      "placaPuerta",
+    ]) {
+      this.aplicarRequerido(`residencia.${control}`, colombia);
+    }
+    this.aplicarRequerido("residencia.direccionExterior", !colombia);
+  }
+
+  /** true cuando el país de residencia seleccionado es Colombia. */
+  get esResidenciaColombia(): boolean {
+    return this.esPaisColombia(
+      this.residenciaForm.get("paisResidencia")?.value,
+    );
+  }
+
+  private esPaisColombia(id: unknown): boolean {
+    const pais = this.catalogosPaso1?.paises.find(
+      (opcion) => opcion.id === Number(id),
+    );
+    return !!pais && this.normalizar(pais.nombre) === "colombia";
+  }
+
+  private aplicarRequerido(ruta: string, requerido: boolean): void {
+    const control = this.personaNaturalForm.get(ruta);
+    if (!control) {
+      return;
+    }
+    control.removeValidators(Validators.required);
+    if (requerido) {
+      control.addValidators(Validators.required);
+    } else if (control.value !== "" && control.value !== null) {
+      control.setValue("", { emitEvent: false });
+    }
+    control.updateValueAndValidity({ emitEvent: false });
   }
 
   /**

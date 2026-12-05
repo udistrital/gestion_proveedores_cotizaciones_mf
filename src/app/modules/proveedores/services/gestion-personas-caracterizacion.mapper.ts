@@ -21,6 +21,7 @@ export interface OpcionCaracterizacion {
 }
 
 export interface CatalogosCaracterizacionNatural {
+  paises: OpcionCaracterizacion[];
   genero: OpcionCaracterizacion[];
   perfilRolPrincipal: OpcionCaracterizacion[];
   grupoEtnico: OpcionCaracterizacion[];
@@ -37,6 +38,7 @@ export interface CatalogosCaracterizacionNatural {
 }
 
 export interface CatalogosCaracterizacionJuridica {
+  paises: OpcionCaracterizacion[];
   procedencia: OpcionCaracterizacion[];
   tipoConformacionLegal: OpcionCaracterizacion[];
   regimenContributivo: OpcionCaracterizacion[];
@@ -124,6 +126,24 @@ function enteroOpcional(
     return undefined;
   }
   return entero(valor, campo, minimo);
+}
+
+function numeroOpcional(
+  valor: unknown,
+  campo: string,
+): number | undefined {
+  if (
+    valor === undefined
+    || valor === null
+    || (typeof valor === "string" && !valor.trim())
+  ) {
+    return undefined;
+  }
+  const numero = typeof valor === "number" ? valor : Number(valor);
+  if (!Number.isFinite(numero) || numero < 0) {
+    throw new Error(`El campo ${campo} debe ser un número mayor o igual a 0.`);
+  }
+  return numero;
 }
 
 function booleanoOpcional(datos: Registro, campo: string): boolean | undefined {
@@ -460,6 +480,39 @@ function direccionNatural(
   catalogos: CatalogosCaracterizacionNatural,
 ): Record<string, unknown> {
   const residencia = subregistro(formulario, "residencia");
+  const paisId = enteroOpcional(
+    residencia["paisResidencia"],
+    "residencia.paisResidencia",
+  );
+  const pais = paisId !== undefined
+    ? opcionPorId(catalogos.paises, paisId, "residencia.paisResidencia")
+    : undefined;
+  const esExterior = !!pais
+    && pais.nombre
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .trim()
+      .toLowerCase() !== "colombia";
+
+  if (esExterior) {
+    const departamentoId = enteroOpcional(
+      residencia["departamentoResidencia"],
+      "residencia.departamentoResidencia",
+    );
+    const ciudadId = enteroOpcional(
+      residencia["ciudadMunicipioResidencia"],
+      "residencia.ciudadMunicipioResidencia",
+    );
+    const direccion = texto(residencia, "direccionExterior");
+    return {
+      PaisId: paisId,
+      EsExterior: true,
+      ...(departamentoId !== undefined ? { DepartamentoId: departamentoId } : {}),
+      ...(ciudadId !== undefined ? { CiudadId: ciudadId } : {}),
+      Direccion: direccion,
+    };
+  }
+
   const viaId = entero(residencia["via"], "residencia.via");
   const via = opcionPorId(catalogos.tiposVia, viaId, "residencia.via");
   const interiorId = enteroOpcional(
@@ -481,6 +534,8 @@ function direccionNatural(
     interior ? `Int. ${interior.nombre.trim()} ${detalleInterior}`.trim() : "",
   ].filter(Boolean).join(" ").trim();
   return {
+    ...(paisId !== undefined ? { PaisId: paisId } : {}),
+    EsExterior: false,
     DepartamentoId: entero(
       residencia["departamentoResidencia"],
       "residencia.departamentoResidencia",
@@ -505,6 +560,35 @@ function direccionJuridica(
   formulario: Registro,
   catalogos: CatalogosCaracterizacionJuridica,
 ): Record<string, unknown> {
+  const paisId = enteroOpcional(
+    formulario["paisDomicilio"],
+    "paisDomicilio",
+  );
+  const pais = paisId !== undefined
+    ? opcionPorId(catalogos.paises, paisId, "paisDomicilio")
+    : undefined;
+  const esExterior = !!pais
+    && pais.nombre
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .trim()
+      .toLowerCase() !== "colombia";
+
+  if (esExterior) {
+    const departamentoId = enteroOpcional(
+      formulario["departamento"],
+      "departamento",
+    );
+    const ciudadId = enteroOpcional(formulario["ciudad"], "ciudad");
+    return {
+      PaisId: paisId,
+      EsExterior: true,
+      ...(departamentoId !== undefined ? { DepartamentoId: departamentoId } : {}),
+      ...(ciudadId !== undefined ? { CiudadId: ciudadId } : {}),
+      Direccion: texto(formulario, "direccionExterior"),
+    };
+  }
+
   const viaId = entero(formulario["tipoVia"], "tipoVia");
   const via = opcionPorId(catalogos.tipoVia, viaId, "tipoVia");
   const interiorId = enteroOpcional(formulario["interiorTipo"], "interiorTipo");
@@ -523,6 +607,8 @@ function direccionJuridica(
     interior ? `Int. ${interior.nombre.trim()} ${detalleInterior}`.trim() : "",
   ].filter(Boolean).join(" ").trim();
   return {
+    ...(paisId !== undefined ? { PaisId: paisId } : {}),
+    EsExterior: false,
     DepartamentoId: entero(formulario["departamento"], "departamento"),
     CiudadId: entero(formulario["ciudad"], "ciudad"),
     ViaId: viaId,
@@ -622,6 +708,7 @@ function proveedorNaturalNatural(
   seccion: SeccionCaracterizacionNatural,
 ): ProveedorNaturalMidInput | undefined {
   const identificacion = subregistro(formulario, "identificacion");
+  const caracterizacion = subregistro(formulario, "caracterizacion");
   const experiencia = subregistro(formulario, "experiencia");
   const tributario = subregistro(formulario, "tributario");
   const afiliaciones = subregistro(formulario, "afiliacionesFinanzas");
@@ -668,6 +755,46 @@ function proveedorNaturalNatural(
     );
     if (pensionVoluntaria !== undefined) {
       datos.PensionVoluntaria = pensionVoluntaria;
+    }
+    const valorUvt = numeroOpcional(
+      tributario["valorUvtPrepagada"],
+      "tributario.valorUvtPrepagada",
+    );
+    if (valorUvt !== undefined) {
+      datos.ValorUvtPrepagada = valorUvt;
+    }
+    const interesAfc = numeroOpcional(
+      tributario["interesViviendaAfc"],
+      "tributario.interesViviendaAfc",
+    );
+    if (interesAfc !== undefined) {
+      datos.InteresViviendaAfc = interesAfc;
+    }
+    const valorAfc = numeroOpcional(
+      tributario["valorAfc"],
+      "tributario.valorAfc",
+    );
+    if (valorAfc !== undefined) {
+      datos.ValorAfc = valorAfc;
+    }
+    const valorPension = numeroOpcional(
+      tributario["valorPensionVoluntaria"],
+      "tributario.valorPensionVoluntaria",
+    );
+    if (valorPension !== undefined) {
+      datos.ValorPensionVoluntaria = valorPension;
+    }
+    for (const [campoFormulario, campoMid] of [
+      ["dependienteHijoMejorEdad", "DependienteHijoMejorEdad"],
+      ["dependienteHijoMenos23Estudiando", "DependienteHijoMenos23Estudiando"],
+      ["dependienteHijoMas23Discapacitado", "DependienteHijoMas23Discapacitado"],
+      ["dependienteConyuge", "DependienteConyuge"],
+      ["dependientePadreOHermano", "DependientePadreOHermano"],
+    ] as const) {
+      const valor = booleanoOpcional(caracterizacion, campoFormulario);
+      if (valor !== undefined) {
+        (datos as Record<string, unknown>)[campoMid] = valor;
+      }
     }
   }
   if (seccion === "paso2") {
@@ -909,8 +1036,10 @@ function infoJuridicaPaso4(
     "PROVEEDOR_JURIDICO",
     enteroOpcional(formulario["actividadCiiuPrincipalId"], "actividadCiiuPrincipalId"),
   ));
-  // APLICA_RUP se difiere al gestor documental: el catálogo actual no tiene
-  // una fila de RUP en el grupo PROVEEDOR_JURIDICO.
+  const tieneRup = formulario["tieneRup"];
+  if (typeof tieneRup === "boolean") {
+    agregarInfo(info, infoBooleano("APLICA_RUP", "PROVEEDOR_JURIDICO", tieneRup));
+  }
   return info;
 }
 
@@ -974,8 +1103,34 @@ function proveedorJuridico(
     }
   }
   const ciudad = enteroOpcional(formulario["ciudad"], "ciudad");
-  if (ciudad !== undefined) {
-    datos.CiudadOrigenId = ciudad;
+  const ciudadOrigen = enteroOpcional(
+    formulario["ciudadOrigen"],
+    "ciudadOrigen",
+  );
+  const PaisOrigenId = enteroOpcional(formulario["paisOrigen"], "paisOrigen");
+  if (PaisOrigenId !== undefined) {
+    datos.PaisOrigenId = PaisOrigenId;
+  }
+  const paisOrigen = PaisOrigenId !== undefined
+    ? opcionPorId(catalogos.paises, PaisOrigenId, "paisOrigen")
+    : undefined;
+  const origenColombia = !!paisOrigen
+    && paisOrigen.nombre
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .trim()
+      .toLowerCase() === "colombia";
+  const ciudadOrigenFinal = origenColombia
+    ? (ciudadOrigen ?? ciudad)
+    : ciudadOrigen;
+  if (ciudadOrigenFinal !== undefined) {
+    datos.CiudadOrigenId = ciudadOrigenFinal;
+  } else if (!origenColombia) {
+    datos.CiudadOrigenId = 0;
+  }
+  const codigoPostal = textoOpcional(formulario, "codigoPostal");
+  if (codigoPostal) {
+    datos.CodigoPostal = codigoPostal;
   }
   return datos;
 }
@@ -1158,6 +1313,14 @@ function aplicarDireccion(
   const ciudad = Number(direccion["CiudadId"]);
   const via = Number(direccion["ViaId"]);
   const interior = Number(direccion["InteriorId"]);
+  const pais = Number(direccion["PaisId"]);
+  if (Number.isSafeInteger(pais) && pais > 0) {
+    destino["paisResidencia"] = pais;
+    destino["paisDomicilio"] = pais;
+  }
+  if (direccion["EsExterior"] === true && typeof direccion["Direccion"] === "string") {
+    destino["direccionExterior"] = direccion["Direccion"];
+  }
   if (Number.isSafeInteger(departamento) && departamento > 0) {
     destino["departamentoResidencia"] = departamento;
     destino["departamento"] = departamento;
@@ -1427,8 +1590,18 @@ export function aplicarConsultaCaracterizacionJuridica(
       }
     }
     const ciudadOrigen = idDeRelacion(proveedorJuridico["CiudadOrigenId"]);
-    if (ciudadOrigen !== undefined && formulario["ciudad"] === undefined) {
-      formulario["ciudad"] = ciudadOrigen;
+    if (ciudadOrigen !== undefined) {
+      formulario["ciudadOrigen"] = ciudadOrigen;
+      if (formulario["ciudad"] === undefined) {
+        formulario["ciudad"] = ciudadOrigen;
+      }
+    }
+    const paisOrigen = idDeRelacion(proveedorJuridico["PaisOrigenId"]);
+    if (paisOrigen !== undefined) {
+      formulario["paisOrigen"] = paisOrigen;
+    }
+    if (typeof proveedorJuridico["CodigoPostal"] === "string") {
+      formulario["codigoPostal"] = proveedorJuridico["CodigoPostal"];
     }
   }
   const representante = mapaOpcional(datos["Representante"]);

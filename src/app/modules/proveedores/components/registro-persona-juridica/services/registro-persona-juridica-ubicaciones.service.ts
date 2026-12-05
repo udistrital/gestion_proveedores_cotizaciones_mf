@@ -62,13 +62,15 @@ export class RegistroPersonaJuridicaUbicacionesService {
   constructor(private readonly http: HttpClient) {}
 
   obtenerDepartamentos(): Observable<CatalogosUbicacionesPersonaJuridica> {
-    return this.obtenerLugaresPorTipo('P').pipe(
+    return this.obtenerPaises().pipe(
       map(lugares => {
         const colombia = lugares.find(
           lugar =>
-            lugar.Activo !== false
-            && lugar.TipoLugarId.CodigoAbreviacion === 'P'
-            && lugar.Nombre.toLowerCase() === 'colombia',
+            lugar.nombre
+              .normalize("NFD")
+              .replace(/[\u0300-\u036f]/g, "")
+              .trim()
+              .toLowerCase() === "colombia",
         );
         if (!colombia) {
           throw new Error('No se encontró el lugar activo Colombia en GET /lugar.');
@@ -76,13 +78,48 @@ export class RegistroPersonaJuridicaUbicacionesService {
         return colombia;
       }),
       switchMap(colombia =>
-        this.obtenerRelacionesDePadre(colombia.Id).pipe(
-          map(relaciones => ({
-            pais: this.aOpcion(colombia),
-            departamentos: this.hijosDe(relaciones, colombia.Id, 'D'),
+        this.obtenerDepartamentosDePais(colombia.id).pipe(
+          map(departamentos => ({
+            pais: colombia,
+            departamentos,
           })),
         ),
       ),
+    );
+  }
+
+  obtenerPaises(): Observable<OpcionLugar[]> {
+    return this.obtenerOpcionesPorTipo('P');
+  }
+
+  obtenerDepartamentosDePais(paisId: number): Observable<OpcionLugar[]> {
+    return this.obtenerRelacionesDePadre(paisId).pipe(
+      map(relaciones => this.hijosDe(relaciones, paisId, 'D')),
+    );
+  }
+
+  obtenerPadreDeLugar(
+    idHijo: number,
+    codigoTipoPadre: 'D' | 'P',
+  ): Observable<number | null> {
+    return this.obtenerRelacionesDePadre(idHijo).pipe(
+      map(relaciones => {
+        const padres = new Set<number>();
+        for (const relacion of relaciones) {
+          if (
+            relacion.Activo
+            && relacion.TipoRelacionLugarId.CodigoAbreviacion === 'CON'
+            && relacion.LugarHijoId.Id === idHijo
+            && relacion.LugarPadreId.Activo !== false
+            && relacion.LugarPadreId.CodigoTipoLugar === codigoTipoPadre
+            && Number.isSafeInteger(relacion.LugarPadreId.Id)
+            && relacion.LugarPadreId.Id > 0
+          ) {
+            padres.add(relacion.LugarPadreId.Id);
+          }
+        }
+        return padres.size === 1 ? [...padres][0] : null;
+      }),
     );
   }
 

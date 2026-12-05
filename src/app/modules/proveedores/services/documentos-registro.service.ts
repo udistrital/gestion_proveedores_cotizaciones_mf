@@ -15,6 +15,7 @@ import {
   controlDeTipoDocumento,
   tipoDocumentoDeControl,
 } from "./documentos-soportes.const";
+import { TipoDocumentoProveedorService } from "./tipo-documento-proveedor.service";
 
 export type EstadoCargaDocumento = "subiendo" | "cargado" | "error";
 
@@ -66,6 +67,7 @@ export class DocumentosRegistroService {
     private readonly nuxeoService: NuxeoService,
     private readonly documentoProveedorService: DocumentoProveedorService,
     private readonly userService: UserService,
+    private readonly tipoDocumentoService: TipoDocumentoProveedorService,
   ) {}
 
   /**
@@ -170,7 +172,8 @@ export class DocumentosRegistroService {
     descripcion: string,
   ): Promise<void> {
     const contexto = this.contexto;
-    const tipoDocumentoId = tipoDocumentoDeControl(control);
+    const tipos = await this.tipoDocumentoService.resolver();
+    const tipoDocumentoId = tipoDocumentoDeControl(control, tipos);
 
     if (tipoDocumentoId === null) {
       this.actualizar(control, {
@@ -555,6 +558,7 @@ export class DocumentosRegistroService {
       const documentos = await firstValueFrom(
         this.documentoProveedorService.consultar(proveedor),
       );
+      const tipos = await this.tipoDocumentoService.resolver();
       const actuales = { ...this.documentosState() };
       const tipoRegistro = this.contexto?.tipoRegistro ?? "P_NATURAL";
 
@@ -562,6 +566,7 @@ export class DocumentosRegistroService {
         const control = controlDeTipoDocumento(
           documento.TipoDocumentoId,
           tipoRegistro,
+          tipos,
         );
         if (!control) {
           continue;

@@ -128,6 +128,11 @@
               <mat-icon aria-hidden="true">check_circle</mat-icon>
               Coincidencia exacta
             </span>
+          } @else if (formulario.hasError("cuentaNoCoincide") && formulario.get("numeroCuentaConfirmacion")?.touched) {
+            <span class="campo__fallo" role="alert">
+              <mat-icon aria-hidden="true">error</mat-icon>
+              El número de cuenta y su confirmación no coinciden.
+            </span>
           }
         </div>
 
@@ -241,6 +246,11 @@
           <span class="campo__exito">
             <mat-icon aria-hidden="true">check_circle</mat-icon>
             Validado
+          </span>
+        } @else if (formulario.hasError("correoPagosNoCoincide") && formulario.get("correoPagosConfirmacion")?.touched) {
+          <span class="campo__fallo" role="alert">
+            <mat-icon aria-hidden="true">error</mat-icon>
+            El correo de pagos y su confirmación no coinciden.
           </span>
         }
         <span class="campo__ayuda">

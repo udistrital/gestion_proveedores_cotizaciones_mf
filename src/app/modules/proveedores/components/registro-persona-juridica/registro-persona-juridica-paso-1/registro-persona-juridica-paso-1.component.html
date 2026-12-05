@@ -101,6 +101,11 @@
             <mat-icon aria-hidden="true">check_circle</mat-icon>
             Coincidencia exacta
           </span>
+        } @else if (formulario.hasError("nitNoCoincide") && formulario.get("nitConfirmacion")?.touched) {
+          <span class="campo__fallo" role="alert">
+            <mat-icon aria-hidden="true">error</mat-icon>
+            El NIT y su confirmación no coinciden.
+          </span>
         }
       </div>
 
@@ -550,6 +555,103 @@
     </div>
   </plantilla-tarjeta-contenedora>
 
+  @if (!esProcedenciaNacional) {
+    <plantilla-tarjeta-contenedora
+      icon="public"
+      title="4. Origen de la Empresa"
+      description="País y ciudad de constitución de la sociedad extranjera. El domicilio se registra en la siguiente sección."
+    >
+      <div class="campo-grid campo-grid--four">
+        <div class="campo">
+          <label class="campo__etiqueta" for="paisOrigen">
+            <span>País de Origen <b aria-hidden="true">*</b></span>
+          </label>
+          <app-search-selection
+            id="paisOrigen"
+            formControlName="paisOrigen"
+            [items]="paises"
+            labelKey="nombre"
+            valueKey="id"
+            placeholder="Seleccione un país"
+            ariaLabel="País de origen"
+            noSelectionErrorMessage="Seleccione el país de origen."
+          ></app-search-selection>
+          @if (errorRequerido(formulario, "paisOrigen")) {
+            <span class="campo__fallo" role="alert">Seleccione el país de origen.</span>
+          }
+        </div>
+
+        <div class="campo">
+          <label class="campo__etiqueta" for="departamentoOrigen">
+            <span>Departamento / Estado de Origen</span>
+          </label>
+          <app-search-selection
+            id="departamentoOrigen"
+            formControlName="departamentoOrigen"
+            [items]="departamentosOrigen"
+            labelKey="nombre"
+            valueKey="id"
+            placeholder="Seleccione un departamento"
+            ariaLabel="Departamento de origen"
+            noSelectionErrorMessage="Seleccione el departamento."
+          ></app-search-selection>
+          @if (cargandoDepartamentosOrigen) {
+            <span class="campo__ayuda">Cargando departamentos…</span>
+          } @else if (errorDepartamentosOrigen) {
+            <span class="campo__fallo" role="alert">{{ errorDepartamentosOrigen }}</span>
+          } @else if (departamentosOrigen.length === 0) {
+            <span class="campo__ayuda">El país no tiene departamentos en el catálogo.</span>
+          }
+        </div>
+
+        <div class="campo">
+          <label class="campo__etiqueta" for="ciudadOrigen">
+            <span>Ciudad de Origen</span>
+          </label>
+          <app-search-selection
+            id="ciudadOrigen"
+            formControlName="ciudadOrigen"
+            [items]="ciudadesOrigen"
+            labelKey="nombre"
+            valueKey="id"
+            placeholder="Seleccione una ciudad"
+            ariaLabel="Ciudad de origen"
+            noSelectionErrorMessage="Seleccione la ciudad."
+          ></app-search-selection>
+          @if (cargandoCiudadesOrigen) {
+            <span class="campo__ayuda">Cargando ciudades…</span>
+          } @else if (errorCiudadesOrigen) {
+            <span class="campo__fallo" role="alert">{{ errorCiudadesOrigen }}</span>
+          } @else if (formulario.get("departamentoOrigen")?.value && ciudadesOrigen.length === 0) {
+            <span class="campo__ayuda">El departamento no tiene ciudades en el catálogo.</span>
+          }
+        </div>
+
+        <div class="campo">
+          <label class="campo__etiqueta" for="codigoPostal">
+            <span>Código Postal</span>
+          </label>
+          <mat-form-field appearance="outline">
+            <input
+              matInput
+              id="codigoPostal"
+              type="text"
+              formControlName="codigoPostal"
+              maxlength="16"
+              placeholder="Código postal"
+              autocomplete="postal-code"
+            />
+            @if (errorCampo(formulario, "codigoPostal", "maxlength")) {
+              <mat-error>Máximo 16 caracteres.</mat-error>
+            } @else if (errorCampo(formulario, "codigoPostal", "pattern")) {
+              <mat-error>No use caracteres de control.</mat-error>
+            }
+          </mat-form-field>
+        </div>
+      </div>
+    </plantilla-tarjeta-contenedora>
+  }
+
   <!-- ───────────────── 4. DOMICILIO Y CONTACTO ───────────────── -->
   <plantilla-tarjeta-contenedora
     icon="markunreadmailbox"
@@ -558,19 +660,22 @@
   >
     <div class="campo-grid campo-grid--three">
       <div class="campo">
-        <label class="campo__etiqueta" for="pais">
-          <span>País</span>
+        <label class="campo__etiqueta" for="paisDomicilio">
+          <span>País de Domicilio <b aria-hidden="true">*</b></span>
         </label>
-        <mat-form-field appearance="outline">
-          <input
-            matInput
-            id="pais"
-            type="text"
-            [value]="pais?.nombre ?? 'Colombia'"
-            readonly
-            aria-label="País de domicilio"
-          />
-        </mat-form-field>
+        <app-search-selection
+          id="paisDomicilio"
+          formControlName="paisDomicilio"
+          [items]="paises"
+          labelKey="nombre"
+          valueKey="id"
+          placeholder="Seleccione un país"
+          ariaLabel="País de domicilio"
+          noSelectionErrorMessage="Seleccione el país de domicilio."
+        ></app-search-selection>
+        @if (errorRequerido(formulario, "paisDomicilio")) {
+          <span class="campo__fallo" role="alert">Seleccione el país de domicilio.</span>
+        }
       </div>
 
       <div class="campo">
@@ -630,13 +735,37 @@
       </div>
     </div>
 
-    <direccion-dian
-      [formGroup]="formulario"
-      controlVia="tipoVia"
-      controlInterior="interiorTipo"
-      [opcionesVia]="opcionesTipoVia"
-      [opcionesInterior]="opcionesTipoInterior"
-    ></direccion-dian>
+    @if (esDomicilioColombia) {
+      <direccion-dian
+        [formGroup]="formulario"
+        controlVia="tipoVia"
+        controlInterior="interiorTipo"
+        [opcionesVia]="opcionesTipoVia"
+        [opcionesInterior]="opcionesTipoInterior"
+      ></direccion-dian>
+    } @else {
+      <div class="campo">
+        <label class="campo__etiqueta" for="direccionExterior">
+          <span>Dirección de Domicilio en el Exterior <b aria-hidden="true">*</b></span>
+        </label>
+        <mat-form-field appearance="outline">
+          <mat-icon matPrefix aria-hidden="true">public</mat-icon>
+          <textarea
+            matInput
+            id="direccionExterior"
+            formControlName="direccionExterior"
+            rows="3"
+            placeholder="Calle, número, ciudad, estado/provincia y código postal"
+          ></textarea>
+          @if (errorRequerido(formulario, "direccionExterior")) {
+            <mat-error>Ingrese la dirección de domicilio en el exterior.</mat-error>
+          }
+        </mat-form-field>
+        <span class="campo__ayuda">
+          Si el país seleccionado tiene departamentos/ciudades en el catálogo, también puede seleccionarlos arriba.
+        </span>
+      </div>
+    }
 
     <h3 class="seccion-titulo">
       <mat-icon aria-hidden="true">contact_phone</mat-icon>
@@ -686,6 +815,12 @@
             <mat-error>Ingrese un correo válido.</mat-error>
           }
         </mat-form-field>
+        @if (formulario.hasError("correoNotificacionesNoCoincide") && formulario.get("correoNotificacionesConfirmacion")?.touched) {
+          <span class="campo__fallo" role="alert">
+            <mat-icon aria-hidden="true">error</mat-icon>
+            El correo y su confirmación no coinciden.
+          </span>
+        }
       </div>
 
       <div class="campo">

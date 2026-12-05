@@ -77,6 +77,26 @@ const URL_HTTP = /^https?:\/\/[^\s]+$/;
 const CUENTA_BANCARIA = /^[^,:\u0000-\u001F\u007F-\u009F]*$/;
 const RAZON_SOCIAL_SIN_CONTROLES = /^[^\u0000-\u001F\u007F-\u009F]*$/;
 
+/**
+ * Valida que dos controles del mismo grupo coincidan.
+ * Si `permitirVacios` es true y ambos están vacíos, no hay error.
+ */
+function validarCoincidencia(
+  campoA: string,
+  campoB: string,
+  error: string,
+  permitirVacios = false,
+): ValidatorFn {
+  return (group: AbstractControl): ValidationErrors | null => {
+    const valorA = String(group.get(campoA)?.value ?? "").trim();
+    const valorB = String(group.get(campoB)?.value ?? "").trim();
+    if (permitirVacios && !valorA && !valorB) {
+      return null;
+    }
+    return valorA === valorB ? null : { [error]: true };
+  };
+}
+
 function validarTextoRequerido(
   control: AbstractControl,
 ): ValidationErrors | null {
@@ -177,14 +197,23 @@ export class RegistroPersonaJuridicaComponent implements OnInit {
   cargandoCiiu = false;
   errorCiiu: string | null = null;
   pais: OpcionLugar | null = null;
+  paises: OpcionLugar[] = [];
   departamentos: OpcionLugar[] = [];
   ciudadesDomicilio: OpcionLugar[] = [];
+  departamentosOrigen: OpcionLugar[] = [];
+  ciudadesOrigen: OpcionLugar[] = [];
   cargandoDepartamentos = false;
   cargandoCiudadesDomicilio = false;
+  cargandoDepartamentosOrigen = false;
+  cargandoCiudadesOrigen = false;
   errorDepartamentos: string | null = null;
   errorCiudadesDomicilio: string | null = null;
+  errorDepartamentosOrigen: string | null = null;
+  errorCiudadesOrigen: string | null = null;
   private solicitudDepartamentos = 0;
   private solicitudCiudadesDomicilio = 0;
+  private solicitudDepartamentosOrigen = 0;
+  private solicitudCiudadesOrigen = 0;
   private suscripcionCatalogos?: Subscription;
   estadoMensaje = "Sin cambios pendientes";
   estadoDetalle =
@@ -219,6 +248,35 @@ export class RegistroPersonaJuridicaComponent implements OnInit {
       );
   }
 
+  get procedenciaCodigo(): string | undefined {
+    const id = this.formulario.get("procedencia")?.value;
+    return this.catalogos?.procedencia.find(
+      (opcion) => opcion.id === Number(id),
+    )?.codigo;
+  }
+
+  get esProcedenciaNacional(): boolean {
+    return (this.procedenciaCodigo ?? "").toUpperCase() === "NACIONAL";
+  }
+
+  get esDomicilioColombia(): boolean {
+    return this.esPaisColombia(this.formulario.get("paisDomicilio")?.value);
+  }
+
+  get esOrigenColombia(): boolean {
+    return this.esPaisColombia(this.formulario.get("paisOrigen")?.value);
+  }
+
+  private esPaisColombia(id: unknown): boolean {
+    const pais = this.paises.find((opcion) => opcion.id === Number(id));
+    return !!pais
+      && pais.nombre
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .trim()
+        .toLowerCase() === "colombia";
+  }
+
   /** true cuando el MID confirmó el registro y debe mostrarse la constancia. */
   registroCompletado = false;
   /** Datos de la constancia; null mientras no se haya radicado. */
@@ -243,6 +301,7 @@ export class RegistroPersonaJuridicaComponent implements OnInit {
   private catalogosCaracterizacionJuridica(): CatalogosCaracterizacionJuridica {
     const catalogos = this.catalogos;
     return {
+      paises: this.paises,
       procedencia: catalogos?.procedencia ?? [],
       tipoConformacionLegal: catalogos?.tipoConformacionLegal ?? [],
       regimenContributivo: catalogos?.regimenContributivo ?? [],
@@ -297,6 +356,17 @@ export class RegistroPersonaJuridicaComponent implements OnInit {
         departamento,
         typeof ciudad === "number" ? ciudad : undefined,
       );
+    }
+    if (this.paises.length > 0) {
+      const paisDomicilio = this.formulario.get("paisDomicilio")?.value;
+      const paisOrigen = this.formulario.get("paisOrigen")?.value;
+      if (typeof paisDomicilio === "number") {
+        this.cargarDepartamentosDePais(paisDomicilio, false);
+      }
+      if (typeof paisOrigen === "number") {
+        this.cargarDepartamentosDePais(paisOrigen, true);
+      }
+      this.sincronizarValidadoresDireccion();
     }
   }
 
@@ -445,6 +515,34 @@ export class RegistroPersonaJuridicaComponent implements OnInit {
     this.formulario.get('departamento')?.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(id => this.cargarCiudades(id));
+    this.formulario.get('paisDomicilio')?.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((id) => {
+        this.formulario.get('departamento')?.setValue(null, { emitEvent: false });
+        this.formulario.get('ciudad')?.setValue(null, { emitEvent: false });
+        this.sincronizarValidadoresDireccion();
+        this.cargarDepartamentosDePais(Number(id), false);
+      });
+    this.formulario.get('paisOrigen')?.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((id) => {
+        this.formulario.get('departamentoOrigen')?.setValue(null, { emitEvent: false });
+        this.formulario.get('ciudadOrigen')?.setValue(null, { emitEvent: false });
+        this.cargarDepartamentosDePais(Number(id), true);
+      });
+    this.formulario.get('departamentoOrigen')?.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(id => this.cargarCiudadesOrigen(id));
+    this.formulario.get('procedencia')?.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.sincronizarProcedencia());
+    this.formulario.get('ciudad')?.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((id) => {
+        if (this.esProcedenciaNacional) {
+          this.formulario.get('ciudadOrigen')?.setValue(id, { emitEvent: false });
+        }
+      });
     this.formulario.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
@@ -618,25 +716,168 @@ export class RegistroPersonaJuridicaComponent implements OnInit {
     this.pais = null;
     this.departamentos = [];
 
-    this.ubicacionesService.obtenerDepartamentos()
+    this.ubicacionesService.obtenerPaises()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (catalogos: CatalogosUbicacionesPersonaJuridica) => {
+        next: (paises: OpcionLugar[]) => {
           if (solicitud !== this.solicitudDepartamentos) {
             return;
           }
-          this.pais = catalogos.pais;
-          this.departamentos = catalogos.departamentos;
+          this.paises = paises;
+          const colombia = paises.find(
+            (opcion) =>
+              opcion.nombre
+                .normalize("NFD")
+                .replace(/[\u0300-\u036f]/g, "")
+                .trim()
+                .toLowerCase() === "colombia",
+          );
+          this.pais = colombia ?? null;
+          let paisDomicilio = this.formulario.get("paisDomicilio")?.value;
+          let paisOrigen = this.formulario.get("paisOrigen")?.value;
+          if (typeof paisDomicilio !== "number" && colombia) {
+            this.formulario.get("paisDomicilio")?.setValue(colombia.id, {
+              emitEvent: false,
+            });
+            paisDomicilio = colombia.id;
+          }
+          if (typeof paisOrigen !== "number" && colombia) {
+            this.formulario.get("paisOrigen")?.setValue(colombia.id, {
+              emitEvent: false,
+            });
+            paisOrigen = colombia.id;
+          }
           this.cargandoDepartamentos = false;
+          if (typeof paisDomicilio === "number") {
+            this.cargarDepartamentosDePais(paisDomicilio, false);
+          }
+          if (typeof paisOrigen === "number") {
+            this.cargarDepartamentosDePais(paisOrigen, true);
+          }
+          this.sincronizarValidadoresDireccion();
           this.cdr.detectChanges();
         },
         error: error => {
           if (solicitud !== this.solicitudDepartamentos) {
             return;
           }
-          console.error('No fue posible cargar los departamentos de Colombia.', error);
-          this.errorDepartamentos = 'No se pudieron cargar los departamentos. Intente nuevamente.';
+          console.error('No fue posible cargar los países de Ubicaciones.', error);
+          this.errorDepartamentos = 'No se pudieron cargar los países. Intente nuevamente.';
           this.cargandoDepartamentos = false;
+          this.cdr.detectChanges();
+        },
+      });
+  }
+
+  private cargarDepartamentosDePais(paisId: number, origen: boolean): void {
+    if (!Number.isSafeInteger(paisId) || paisId <= 0) {
+      return;
+    }
+    const solicitud = origen
+      ? ++this.solicitudDepartamentosOrigen
+      : ++this.solicitudDepartamentos;
+    if (origen) {
+      this.cargandoDepartamentosOrigen = true;
+      this.errorDepartamentosOrigen = null;
+      this.departamentosOrigen = [];
+    } else {
+      this.cargandoDepartamentos = true;
+      this.errorDepartamentos = null;
+      this.departamentos = [];
+    }
+    this.ubicacionesService.obtenerDepartamentosDePais(paisId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (departamentos) => {
+          if (origen) {
+            if (solicitud !== this.solicitudDepartamentosOrigen) {
+              return;
+            }
+            this.departamentosOrigen = departamentos;
+            this.cargandoDepartamentosOrigen = false;
+            const ciudadOrigen = this.formulario.get("ciudadOrigen")?.value;
+            if (
+              typeof ciudadOrigen === "number"
+              && !this.formulario.get("departamentoOrigen")?.value
+            ) {
+              this.ubicacionesService
+                .obtenerPadreDeLugar(ciudadOrigen, "D")
+                .pipe(takeUntilDestroyed(this.destroyRef))
+                .subscribe((padre) => {
+                  if (padre === null) {
+                    return;
+                  }
+                  this.formulario.get("departamentoOrigen")?.setValue(padre, {
+                    emitEvent: false,
+                  });
+                  this.cargarCiudadesOrigen(padre);
+                });
+            }
+          } else {
+            if (solicitud !== this.solicitudDepartamentos) {
+              return;
+            }
+            this.departamentos = departamentos;
+            this.cargandoDepartamentos = false;
+            const departamento = this.formulario.get("departamento")?.value;
+            if (typeof departamento === "number" && this.departamentos.some((opcion) => opcion.id === departamento)) {
+              this.cargarCiudades(departamento, this.ciudadRestauradaPendiente);
+            }
+          }
+          this.cdr.detectChanges();
+        },
+        error: (error) => {
+          console.error('No fue posible cargar los departamentos del país.', error);
+          if (origen) {
+            if (solicitud !== this.solicitudDepartamentosOrigen) {
+              return;
+            }
+            this.errorDepartamentosOrigen = 'No se pudieron cargar los departamentos del país de origen.';
+            this.cargandoDepartamentosOrigen = false;
+          } else {
+            if (solicitud !== this.solicitudDepartamentos) {
+              return;
+            }
+            this.errorDepartamentos = 'No se pudieron cargar los departamentos del país de domicilio.';
+            this.cargandoDepartamentos = false;
+          }
+          this.cdr.detectChanges();
+        },
+      });
+  }
+
+  private cargarCiudadesOrigen(idDepartamento: unknown): void {
+    const solicitud = ++this.solicitudCiudadesOrigen;
+    const control = this.formulario.get("ciudadOrigen");
+    control?.setValue(null, { emitEvent: false });
+    this.ciudadesOrigen = [];
+    this.cargandoCiudadesOrigen = false;
+    this.errorCiudadesOrigen = null;
+    const departamento = this.departamentosOrigen.find(
+      (opcion) => opcion.id === Number(idDepartamento),
+    );
+    if (!departamento) {
+      return;
+    }
+    this.cargandoCiudadesOrigen = true;
+    this.ubicacionesService.obtenerCiudades(departamento)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (ciudades) => {
+          if (solicitud !== this.solicitudCiudadesOrigen) {
+            return;
+          }
+          this.ciudadesOrigen = ciudades;
+          this.cargandoCiudadesOrigen = false;
+          this.cdr.detectChanges();
+        },
+        error: (error) => {
+          if (solicitud !== this.solicitudCiudadesOrigen) {
+            return;
+          }
+          console.error('No fue posible cargar las ciudades del país de origen.', error);
+          this.errorCiudadesOrigen = 'No se pudieron cargar las ciudades del país de origen.';
+          this.cargandoCiudadesOrigen = false;
           this.cdr.detectChanges();
         },
       });
@@ -832,6 +1073,9 @@ export class RegistroPersonaJuridicaComponent implements OnInit {
   // Los controles de ciudad deshabilitados se omiten en Angular, por lo que se validan explícitamente.
   // Las listas se vacían al cambiar el departamento y solo se llenan para el departamento vigente.
   private ciudadValida(): boolean {
+    if (!this.esDomicilioColombia) {
+      return true;
+    }
     const idDepartamento = this.formulario.get('departamento')?.value;
     const idCiudad = this.formulario.get('ciudad')?.value;
 
@@ -841,6 +1085,61 @@ export class RegistroPersonaJuridicaComponent implements OnInit {
       && this.departamentos.some(opcion => opcion.id === idDepartamento)
       && typeof idCiudad === 'number'
       && this.ciudadesDomicilio.some(ciudad => ciudad.id === idCiudad);
+  }
+
+  private sincronizarProcedencia(): void {
+    const colombia = this.pais?.id;
+    if (this.esProcedenciaNacional) {
+      if (typeof colombia === "number") {
+        this.formulario.get("paisOrigen")?.setValue(colombia, { emitEvent: false });
+        this.formulario.get("paisDomicilio")?.setValue(colombia, { emitEvent: false });
+      }
+      this.formulario.get("departamentoOrigen")?.setValue(
+        this.formulario.get("departamento")?.value ?? null,
+        { emitEvent: false },
+      );
+      this.formulario.get("ciudadOrigen")?.setValue(
+        this.formulario.get("ciudad")?.value ?? null,
+        { emitEvent: false },
+      );
+    } else if (
+      this.procedenciaCodigo?.toUpperCase() === "EX_CON_SUCURSAL"
+      && typeof colombia === "number"
+    ) {
+      this.formulario.get("paisDomicilio")?.setValue(colombia, { emitEvent: false });
+    }
+    this.sincronizarValidadoresDireccion();
+  }
+
+  private sincronizarValidadoresDireccion(): void {
+    if (!this.paises.length) {
+      return;
+    }
+    const colombia = this.esDomicilioColombia;
+    for (const control of [
+      "departamento",
+      "tipoVia",
+      "detalleVia",
+      "numeroCruce",
+      "placaPuerta",
+    ]) {
+      this.aplicarRequerido(control, colombia);
+    }
+    this.aplicarRequerido("direccionExterior", !colombia);
+  }
+
+  private aplicarRequerido(campo: string, requerido: boolean): void {
+    const control = this.formulario.get(campo);
+    if (!control) {
+      return;
+    }
+    control.removeValidators(Validators.required);
+    if (requerido) {
+      control.addValidators(Validators.required);
+    } else if (control.value !== "" && control.value !== null) {
+      control.setValue("", { emitEvent: false });
+    }
+    control.updateValueAndValidity({ emitEvent: false });
   }
 
   pasos: PasoStepperVisual[] = [
@@ -884,6 +1183,10 @@ export class RegistroPersonaJuridicaComponent implements OnInit {
     const ciudadesValidas = this.ciudadValida();
     if (!this.validarFormulario() || !ciudadesValidas || this.formulario.invalid) {
       this.formulario.markAllAsTouched();
+      this.estadoMensaje = "Revise los campos obligatorios del registro";
+      this.estadoDetalle =
+        "No se envió la radicación porque el formulario tiene campos inválidos o la ciudad de domicilio no está confirmada.";
+      return;
     }
 
     this.guardarPasoActual(false);
@@ -2147,7 +2450,7 @@ export class RegistroPersonaJuridicaComponent implements OnInit {
 
     if (cambio) {
       ["rutArchivo", "rupArchivo"].forEach((control) => {
-        this.formulario.get(control)?.setValue(null);
+        this.formulario.get(control)?.setValue(null, { emitEvent: false });
         this.formulario.get(control)?.markAsUntouched();
       });
     }
@@ -2290,14 +2593,30 @@ export class RegistroPersonaJuridicaComponent implements OnInit {
     const camposConError = nombresControles
       .filter(controlName => this.formulario.get(controlName)?.invalid
         || (controlName === 'ciudad' && !this.ciudadValida()));
+    const erroresCoincidencia = [
+      ["nitNoCoincide", "el NIT y su confirmación"],
+      ["cuentaNoCoincide", "el número de cuenta y su confirmación"],
+      ["correoPagosNoCoincide", "el correo de pagos y su confirmación"],
+      ["correoNotificacionesNoCoincide", "el correo de notificaciones y su confirmación"],
+    ]
+      .filter(([clave]) => this.formulario.hasError(clave))
+      .map(([, etiqueta]) => etiqueta);
 
-    if (camposConError.length === 0) {
+    if (camposConError.length === 0 && erroresCoincidencia.length === 0) {
       return true;
     }
 
     camposConError.forEach(controlName => this.formulario.get(controlName)?.markAsTouched());
+    const detalle = [
+      camposConError.length
+        ? `Campos con error: ${camposConError.join(", ")}.`
+        : "",
+      erroresCoincidencia.length
+        ? `Confirmaciones que no coinciden: ${erroresCoincidencia.join(", ")}.`
+        : "",
+    ].filter(Boolean).join(" ");
     this.estadoMensaje = "Revise los campos obligatorios del paso";
-    this.estadoDetalle = `Campos con error: ${camposConError.join(", ")}.`;
+    this.estadoDetalle = `No se envió información al MID porque el paso no es válido. ${detalle}`;
     return false;
   }
 
@@ -2314,6 +2633,14 @@ export class RegistroPersonaJuridicaComponent implements OnInit {
       Validators.pattern(NIT),
     ]),
     procedencia: new FormControl<number | null>(null, Validators.required),
+    paisOrigen: new FormControl<number | null>(null, Validators.required),
+    departamentoOrigen: new FormControl<number | null>(null),
+    ciudadOrigen: new FormControl<number | null>(null),
+    codigoPostal: new FormControl('', [
+      Validators.maxLength(16),
+      Validators.pattern(/^[^\u0000-\u001F\u007F-\u009F]*$/),
+    ]),
+    paisDomicilio: new FormControl<number | null>(null, Validators.required),
     tipoConformacionLegal: new FormControl<number | null>(null, Validators.required),
     razonSocial: new FormControl('', [
       validarTextoRequerido,
@@ -2344,6 +2671,7 @@ export class RegistroPersonaJuridicaComponent implements OnInit {
     placaPuerta: new FormControl('', Validators.required),
     interiorTipo: new FormControl<number | null>(null),
     detalleInterior: new FormControl(''),
+    direccionExterior: new FormControl(''),
     correoNotificaciones: new FormControl('', [Validators.required, Validators.pattern(CORREO)]),
     correoNotificacionesConfirmacion: new FormControl('', [Validators.required, Validators.pattern(CORREO)]),
     extension: new FormControl('', Validators.pattern(SOLO_DIGITOS)),
@@ -2380,6 +2708,26 @@ export class RegistroPersonaJuridicaComponent implements OnInit {
     actividadCiiuPrincipalId: new FormControl<number | null>(null, Validators.required),
     descripcionServicios: new FormControl('', validarTextoEnriquecido(2000)),
     aceptaTratamiento: new FormControl(false, Validators.requiredTrue),
+  }, {
+    validators: [
+      validarCoincidencia("nit", "nitConfirmacion", "nitNoCoincide"),
+      validarCoincidencia(
+        "numeroCuenta",
+        "numeroCuentaConfirmacion",
+        "cuentaNoCoincide",
+      ),
+      validarCoincidencia(
+        "correoPagos",
+        "correoPagosConfirmacion",
+        "correoPagosNoCoincide",
+        true,
+      ),
+      validarCoincidencia(
+        "correoNotificaciones",
+        "correoNotificacionesConfirmacion",
+        "correoNotificacionesNoCoincide",
+      ),
+    ],
   });
 
 }

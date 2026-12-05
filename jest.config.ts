@@ -7,7 +7,10 @@ export default {
     '^src/(.*)$': '<rootDir>/src/$1',
   },
   transform: {
-    '^.+\\.(ts|js|html)$': 'jest-preset-angular'
+    '^.+\\.(ts|js|mjs|html|svg)$': [
+      'jest-preset-angular',
+      { stringifyContentPathRegex: '\\.(html|svg)$' },
+    ],
   },
   testMatch: ['**/+(*.)+(spec).+(ts)'],
 };

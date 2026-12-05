@@ -229,20 +229,20 @@ export class RegistroPersonaJuridicaCatalogosService {
 
     return forkJoin({
       procedencia: complementaria("PROCEDENCIA"),
-      tipoOrganizacion: complementaria("TIPO_ORG"),
+      tipoOrganizacion: complementaria("TIPO_ORG").pipe(catchError(() => of([]))),
       tipoConformacionLegal: parametro("TIPO_CONFORMACION"),
-      tamanoEmpresa: complementaria("TAMAÑO_EMPRESA"),
-      tipoCapital: complementaria("TIPO_CAPITAL"),
+      tamanoEmpresa: complementaria("TAMAÑO_EMPRESA").pipe(catchError(() => of([]))),
+      tipoCapital: complementaria("TIPO_CAPITAL").pipe(catchError(() => of([]))),
       cargo: complementaria("Grupo_5"),
-      camaraComercio: parametro("CAM_COM"),
+      camaraComercio: parametro("CAM_COM").pipe(catchError(() => of([]))),
       entidadesBancarias: parametro("EB"),
       tiposCuentaBancaria: parametro("TCB"),
       regimenContributivo: parametro("REG_CONT"),
       tipoConformacion: this.opcionesConformacionCuenta(),
       canalesContacto: parametro("MED_COMUNICACION"),
       // Catálogos que usa el formulario y que no figuran en PERSONA_JURIDICA_CONSUMO.md.
-      responsabilidadFiscal: parametro("RESP_FIS"),
-      tipoDeclaracion: parametro("TIP_DEC", { codigoArea: "IT" }),
+      responsabilidadFiscal: parametro("RESP_FIS").pipe(catchError(() => of([]))),
+      tipoDeclaracion: parametro("TIP_DEC", { codigoArea: "IT" }).pipe(catchError(() => of([]))),
     });
   }
 

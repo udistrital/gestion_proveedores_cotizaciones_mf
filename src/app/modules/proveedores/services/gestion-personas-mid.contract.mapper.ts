@@ -320,13 +320,17 @@ function datosBasicosNaturalActualizacion(
   if (fechaNacimiento !== undefined) {
     datosBasicos.FechaNacimiento = fechaNacimiento;
   }
+  const lugarOrigen = enteroOpcional(identificacion["paisNacimiento"], "LugarOrigen");
+  if (lugarOrigen !== undefined) {
+    datosBasicos.LugarOrigen = lugarOrigen;
+  }
   return datosBasicos;
 }
 
 function datosBasicosJuridica(
   formulario: Registro,
 ): DatosBasicosJuridicaMidRequest["DatosBasicos"] {
-  return {
+  const datos: DatosBasicosJuridicaMidRequest["DatosBasicos"] = {
     RazonSocial: textoLimitado(
       formulario,
       "razonSocial",
@@ -335,6 +339,11 @@ function datosBasicosJuridica(
     ),
     TipoContribuyenteId: environment.MID_TIPO_CONTRIBUYENTE_JURIDICA,
   };
+  const lugarOrigen = enteroOpcional(formulario["paisOrigen"], "LugarOrigen");
+  if (lugarOrigen !== undefined) {
+    datos.LugarOrigen = lugarOrigen;
+  }
+  return datos;
 }
 
 export function mapearDatosBasicosNaturalMid(

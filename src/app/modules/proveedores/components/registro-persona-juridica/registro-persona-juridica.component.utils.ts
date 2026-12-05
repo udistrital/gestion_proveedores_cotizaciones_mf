@@ -1,14 +1,16 @@
 export const camposPorPaso: Record<number, string[]> = {
   1: [
     'nit', 'digitoVerificacion', 'nitConfirmacion', 'procedencia',
-    'tipoConformacionLegal', 'razonSocial',
+    'paisOrigen', 'departamentoOrigen', 'ciudadOrigen', 'codigoPostal',
+    'paisDomicilio', 'tipoConformacionLegal', 'razonSocial',
     'tipoDocumentoRepresentante', 'documentoRepresentante', 'cargoRepresentante',
     'primerApellido', 'segundoApellido', 'primerNombre', 'segundoNombre',
     'regimenContributivo', 'sujetoRetencion', 'agenteRetenedor', 'responsableIca',
     'responsableIva', 'clasificacionPyme', 'registroMercantilActivo',
     'exclusividadImportacion', 'calidadGranContribuyente',
     'departamento', 'ciudad', 'tipoVia', 'detalleVia', 'numeroCruce',
-    'placaPuerta', 'interiorTipo', 'detalleInterior', 'correoNotificaciones',
+    'placaPuerta', 'interiorTipo', 'detalleInterior', 'direccionExterior',
+    'correoNotificaciones',
     'correoNotificacionesConfirmacion', 'telefonoAlterno', 'extension',
     'sitioWeb', 'contactoComercial', 'telefonoAsesor',
   ],

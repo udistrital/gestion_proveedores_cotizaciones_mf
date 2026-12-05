@@ -366,6 +366,22 @@ function agregarBooleano(
   }
 }
 
+function agregarDecimal(
+  destino: Record<string, unknown>,
+  datos: Record<string, unknown>,
+  campoOrigen: string,
+  campoDestino: string,
+): void {
+  const valor = datos[campoOrigen];
+  if (valor === undefined || valor === null || valor === "") {
+    return;
+  }
+  const numero = typeof valor === "number" ? valor : Number(valor);
+  if (Number.isFinite(numero) && numero >= 0) {
+    destino[campoDestino] = numero;
+  }
+}
+
 function idsActividadEconomica(valor: unknown): number[] {
   if (valor === undefined || valor === null) {
     return [];
@@ -737,6 +753,20 @@ export function mapearConsultaPersonaNaturalMid(
   agregarBooleano(tributario, detalle, "ResponsableIva", "responsableIva");
   agregarBooleano(tributario, detalle, "ResideColombia", "resideFiscalmenteColombia");
   agregarBooleano(tributario, detalle, "PensionVoluntaria", "aportesPensionVoluntaria");
+  agregarDecimal(tributario, detalle, "ValorUvtPrepagada", "valorUvtPrepagada");
+  agregarDecimal(tributario, detalle, "InteresViviendaAfc", "interesViviendaAfc");
+  agregarDecimal(tributario, detalle, "ValorAfc", "valorAfc");
+  agregarDecimal(tributario, detalle, "ValorPensionVoluntaria", "valorPensionVoluntaria");
+  const dependientes: Record<string, unknown> = {};
+  for (const [campoMid, campoFormulario] of [
+    ["DependienteHijoMejorEdad", "dependienteHijoMejorEdad"],
+    ["DependienteHijoMenos23Estudiando", "dependienteHijoMenos23Estudiando"],
+    ["DependienteHijoMas23Discapacitado", "dependienteHijoMas23Discapacitado"],
+    ["DependienteConyuge", "dependienteConyuge"],
+    ["DependientePadreOHermano", "dependientePadreOHermano"],
+  ] as const) {
+    agregarBooleano(dependientes, detalle, campoMid, campoFormulario);
+  }
   agregarBooleano(
     afiliacionesFinanzas,
     detalle,
@@ -758,6 +788,7 @@ export function mapearConsultaPersonaNaturalMid(
 
   const resultado: Record<string, unknown> = {
     identificacion,
+    caracterizacion: dependientes,
     experiencia,
     tributario,
     afiliacionesFinanzas,
@@ -780,7 +811,7 @@ export function mapearConsultaPersonaNaturalMid(
     ) ?? {};
     const extraDocumentos = registroOpcional(extra["documentos"], "documentos") ?? {};
     resultado["identificacion"] = { ...identificacion, ...extraIdentificacion };
-    resultado["caracterizacion"] = extraCaracterizacion;
+    resultado["caracterizacion"] = { ...extraCaracterizacion, ...dependientes };
     resultado["tributario"] = { ...tributario, ...extraTributario };
     resultado["residencia"] = extraResidencia;
     resultado["contacto"] = extraContacto;
@@ -857,6 +888,9 @@ export function mapearConsultaPersonaJuridicaMid(
     agregarEntero(formulario, cuenta, "EntidadBancariaId", "banco", 1);
     agregarEntero(formulario, cuenta, "TipoCuentaId", "tipoCuenta", 1);
     agregarTexto(formulario, cuenta, "NumeroCuenta", "numeroCuenta");
+    if (typeof cuenta["NumeroCuenta"] === "string") {
+      formulario["numeroCuentaConfirmacion"] = cuenta["NumeroCuenta"];
+    }
     agregarEntero(
       formulario,
       cuenta,
