@@ -1356,6 +1356,7 @@ export class RegistroPersonaJuridicaComponent implements OnInit {
       this.estadoDetalle = "Las referencias quedaron asociadas al proveedor.";
       if (avanzar) {
         this.pasoActual++;
+        this.cdr.detectChanges();
       }
     } catch (error) {
       console.error("No se pudieron persistir los documentos:", error);
@@ -1786,6 +1787,7 @@ export class RegistroPersonaJuridicaComponent implements OnInit {
         this.estadoDetalle = resultado.detalle;
         if (avanzar) {
           this.pasoActual = siguientePaso;
+          this.cdr.detectChanges();
         }
       },
       error: (error: unknown) => {
@@ -2061,6 +2063,7 @@ export class RegistroPersonaJuridicaComponent implements OnInit {
             if (avanzar) {
               this.pasoActual =
                 operacionPendiente === "datos-basicos" ? 2 : 3;
+              this.cdr.detectChanges();
             }
           } catch (error) {
             this.guardando = false;
@@ -2198,6 +2201,7 @@ export class RegistroPersonaJuridicaComponent implements OnInit {
 
           if (avanzar) {
             this.pasoActual++;
+            this.cdr.detectChanges();
           } else if (!this.hayCambiosPendientes) {
             void this.persistirDocumentosYContinuar(resultado);
           }

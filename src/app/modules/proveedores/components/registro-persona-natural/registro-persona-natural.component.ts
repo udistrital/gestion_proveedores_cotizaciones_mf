@@ -1360,6 +1360,7 @@ export class RegistroPersonaNaturalComponent implements OnInit {
           this.estadoDetalle = resultado.detalle;
           if (avanzar) {
             this.currentStep = siguientePaso;
+            this.cdr.detectChanges();
           }
         },
         error: (error: unknown) => {
@@ -2641,6 +2642,7 @@ export class RegistroPersonaNaturalComponent implements OnInit {
       this.estadoDetalle = "Las referencias quedaron asociadas al proveedor.";
       if (avanzar) {
         this.currentStep++;
+        this.cdr.detectChanges();
       }
     } catch (error) {
       console.error("No se pudieron persistir los documentos:", error);
@@ -2858,6 +2860,7 @@ export class RegistroPersonaNaturalComponent implements OnInit {
             if (avanzar) {
               this.currentStep =
                 operacionPendiente === "datos-basicos" ? 2 : 3;
+              this.cdr.detectChanges();
             }
           } catch (error) {
             this.guardando = false;
@@ -2995,6 +2998,7 @@ export class RegistroPersonaNaturalComponent implements OnInit {
 
           if (avanzar) {
             this.currentStep++;
+            this.cdr.detectChanges();
           } else if (!this.hayCambiosPendientes) {
             void this.persistirDocumentosYContinuar(resultado);
           }
