@@ -200,12 +200,18 @@
           @if (mensajeError("numeroCuentaBancaria"); as mensaje) {
             <mat-error>{{ mensaje }}</mat-error>
           }
+          @if (mensajeError("numeroCuentaBancaria", "maxlength"); as mensaje) {
+            <mat-error>{{ mensaje }}</mat-error>
+          }
+          @if (mensajeError("numeroCuentaBancaria", "pattern"); as mensaje) {
+            <mat-error>{{ mensaje }}</mat-error>
+          }
         </mat-form-field>
       </div>
 
       <div class="campo">
         <label class="campo__etiqueta" for="capitalAutorizadoPatrimonio">
-          <span>Capital Autorizado <b aria-hidden="true">*</b></span>
+          <span>Capital Autorizado (Opcional)</span>
         </label>
 
         <mat-form-field appearance="outline">
@@ -222,7 +228,7 @@
             autocomplete="off"
             placeholder="Ingrese el valor"
           />
-          @if (mensajeError("capitalAutorizadoPatrimonio"); as mensaje) {
+          @if (mensajeError("capitalAutorizadoPatrimonio", "montoCapitalAutorizado"); as mensaje) {
             <mat-error>{{ mensaje }}</mat-error>
           }
         </mat-form-field>
@@ -231,7 +237,7 @@
 
     <div class="campo campo--ancho tesoreria">
       <label class="campo__etiqueta" for="correoNotificacionesTesoreria">
-        <span>Correo Electrónico para Notificaciones de Tesorería <b aria-hidden="true">*</b></span>
+        <span>Correo Electrónico para Notificaciones de Tesorería (Opcional)</span>
       </label>
 
       <mat-form-field appearance="outline" class="tesoreria__correo">
@@ -240,14 +246,16 @@
           matInput
           id="correoNotificacionesTesoreria"
           type="email"
+          inputmode="email"
           formControlName="correoNotificacionesTesoreria"
+          maxlength="100"
           autocomplete="email"
           placeholder="correo@ejemplo.com"
         />
-        @if (mensajeError("correoNotificacionesTesoreria", "required"); as mensaje) {
+        @if (mensajeError("correoNotificacionesTesoreria", "email"); as mensaje) {
           <mat-error>{{ mensaje }}</mat-error>
         }
-        @if (mensajeError("correoNotificacionesTesoreria", "email"); as mensaje) {
+        @if (mensajeError("correoNotificacionesTesoreria", "maxlength"); as mensaje) {
           <mat-error>{{ mensaje }}</mat-error>
         }
       </mat-form-field>
@@ -265,5 +273,25 @@
         responsabilidades por inconsistencias en los datos proporcionados.
       </mat-checkbox>
     </div>
+    @if (cuentasBancariasMid.length > 0) {
+      <section aria-label="Cuentas bancarias consultadas en el MID">
+        <h4>Cuentas bancarias registradas en el MID</h4>
+        <ul>
+          @for (cuenta of cuentasBancariasMid; track $index) {
+            <li>
+              Banco ID: {{ cuenta.EntidadBancariaId ?? "No disponible" }} ·
+              Tipo de cuenta ID: {{ cuenta.TipoCuentaId ?? "No disponible" }} ·
+              Número: {{ cuenta.NumeroCuenta ?? "No disponible" }}
+              @if (cuenta.MontoCapitalAutorizado !== undefined) {
+                · Capital autorizado: {{ cuenta.MontoCapitalAutorizado }}
+              }
+              @if (cuenta.ContactoId !== undefined) {
+                · Contacto ID: {{ cuenta.ContactoId }}
+              }
+            </li>
+          }
+        </ul>
+      </section>
+    }
   </plantilla-tarjeta-contenedora>
 </div>

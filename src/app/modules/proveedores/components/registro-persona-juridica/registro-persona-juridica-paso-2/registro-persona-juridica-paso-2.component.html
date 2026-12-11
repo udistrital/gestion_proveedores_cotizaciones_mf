@@ -61,7 +61,7 @@
 
         <div class="campo">
           <label class="campo__etiqueta" for="tipoConformacion">
-            <span>Tipo de Conformación <b aria-hidden="true">*</b></span>
+            <span>Tipo de Conformación (Opcional)</span>
           </label>
           <mat-form-field appearance="outline">
             <mat-select
@@ -70,13 +70,10 @@
               placeholder="Seleccione..."
               aria-label="Tipo de conformación de la cuenta"
             >
-              @for (opcion of opcionesTipoConformacion; track opcion.value) {
-                <mat-option [value]="opcion.value">{{ opcion.label }}</mat-option>
+              @for (opcion of opcionesTipoConformacion; track opcion.id) {
+                <mat-option [value]="opcion.id">{{ opcion.nombre }}</mat-option>
               }
             </mat-select>
-            @if (errorRequerido(formulario, "tipoConformacion")) {
-              <mat-error>Seleccione el tipo de conformación.</mat-error>
-            }
           </mat-form-field>
           <span class="campo__ayuda">Modalidad de titularidad y suscripción de la cuenta.</span>
         </div>
@@ -90,18 +87,19 @@
               matInput
               id="numeroCuenta"
               type="text"
-              inputmode="numeric"
               formControlName="numeroCuenta"
-              placeholder="11 dígitos"
+              placeholder="Número de cuenta"
               autocomplete="off"
             />
             @if (errorRequerido(formulario, "numeroCuenta")) {
               <mat-error>Este campo es obligatorio.</mat-error>
+            } @else if (errorCampo(formulario, "numeroCuenta", "maxlength")) {
+              <mat-error>Máximo 50 caracteres.</mat-error>
             } @else if (errorCampo(formulario, "numeroCuenta", "pattern")) {
-              <mat-error>El número de cuenta debe tener entre 8 y 20 dígitos.</mat-error>
+              <mat-error>No use comas, dos puntos ni caracteres de control.</mat-error>
             }
           </mat-form-field>
-          <span class="campo__ayuda">Sin guiones ni espacios intermedios.</span>
+          <span class="campo__ayuda">Máximo 50 caracteres; sin comas ni dos puntos.</span>
         </div>
 
         <div class="campo">
@@ -113,15 +111,16 @@
               matInput
               id="numeroCuentaConfirmacion"
               type="text"
-              inputmode="numeric"
               formControlName="numeroCuentaConfirmacion"
               placeholder="Repita el número de cuenta"
               autocomplete="off"
             />
             @if (errorRequerido(formulario, "numeroCuentaConfirmacion")) {
               <mat-error>Este campo es obligatorio.</mat-error>
+            } @else if (errorCampo(formulario, "numeroCuentaConfirmacion", "maxlength")) {
+              <mat-error>Máximo 50 caracteres.</mat-error>
             } @else if (errorCampo(formulario, "numeroCuentaConfirmacion", "pattern")) {
-              <mat-error>El número de cuenta debe tener entre 8 y 20 dígitos.</mat-error>
+              <mat-error>No use comas, dos puntos ni caracteres de control.</mat-error>
             }
           </mat-form-field>
           @if (coincideCuenta) {
@@ -129,12 +128,17 @@
               <mat-icon aria-hidden="true">check_circle</mat-icon>
               Coincidencia exacta
             </span>
+          } @else if (formulario.hasError("cuentaNoCoincide") && formulario.get("numeroCuentaConfirmacion")?.touched) {
+            <span class="campo__fallo" role="alert">
+              <mat-icon aria-hidden="true">error</mat-icon>
+              El número de cuenta y su confirmación no coinciden.
+            </span>
           }
         </div>
 
         <div class="campo">
           <label class="campo__etiqueta" for="capitalAutorizado">
-            <span>Monto Capital Autorizado <b aria-hidden="true">*</b></span>
+            <span>Monto Capital Autorizado (Opcional)</span>
           </label>
           <mat-form-field appearance="outline">
             <span matPrefix class="prefijo-capital">
@@ -145,15 +149,13 @@
               matInput
               id="capitalAutorizado"
               type="text"
-              inputmode="numeric"
+              inputmode="decimal"
               formControlName="capitalAutorizado"
               placeholder="Ingrese el valor"
               autocomplete="off"
             />
-            @if (errorRequerido(formulario, "capitalAutorizado")) {
-              <mat-error>Este campo es obligatorio.</mat-error>
-            } @else if (errorCampo(formulario, "capitalAutorizado", "pattern")) {
-              <mat-error>Ingrese solo números, sin puntos ni comas.</mat-error>
+            @if (errorCampo(formulario, "capitalAutorizado", "montoCapitalAutorizado")) {
+              <mat-error>Ingrese un monto no negativo menor que 10.000.000.000.000.</mat-error>
             }
           </mat-form-field>
           <span class="campo__ayuda">
@@ -162,6 +164,26 @@
         </div>
       </div>
     </div>
+    @if (cuentasBancariasMid.length > 0) {
+      <section aria-label="Cuentas bancarias consultadas en el MID">
+        <h4>Cuentas bancarias registradas en el MID</h4>
+        <ul>
+          @for (cuenta of cuentasBancariasMid; track $index) {
+            <li>
+              Banco ID: {{ cuenta.EntidadBancariaId ?? "No disponible" }} ·
+              Tipo de cuenta ID: {{ cuenta.TipoCuentaId ?? "No disponible" }} ·
+              Número: {{ cuenta.NumeroCuenta ?? "No disponible" }}
+              @if (cuenta.MontoCapitalAutorizado !== undefined) {
+                · Capital autorizado: {{ cuenta.MontoCapitalAutorizado }}
+              }
+              @if (cuenta.ContactoId !== undefined) {
+                · Contacto ID: {{ cuenta.ContactoId }}
+              }
+            </li>
+          }
+        </ul>
+      </section>
+    }
   </plantilla-tarjeta-contenedora>
 
   <!-- ───────────────── 2. TESORERÍA ───────────────── -->
@@ -173,20 +195,22 @@
     <div class="campo-grid campo-grid--two">
       <div class="campo">
         <label class="campo__etiqueta" for="correoPagos">
-          <span>Correo Exclusivo para Pagos y Notificaciones de Giro <b aria-hidden="true">*</b></span>
+          <span>Correo para Pagos y Notificaciones de Giro (Opcional)</span>
         </label>
         <mat-form-field appearance="outline">
           <mat-icon matPrefix aria-hidden="true">mail</mat-icon>
           <input
             matInput
             id="correoPagos"
-            type="email"
+            type="text"
+            inputmode="email"
             formControlName="correoPagos"
+            maxlength="100"
             placeholder="pagos@empresa.com"
             autocomplete="email"
           />
-          @if (errorRequerido(formulario, "correoPagos")) {
-            <mat-error>Este campo es obligatorio.</mat-error>
+          @if (errorCampo(formulario, "correoPagos", "maxlength")) {
+            <mat-error>Máximo 100 caracteres.</mat-error>
           } @else if (errorCampo(formulario, "correoPagos", "pattern")) {
             <mat-error>Ingrese un correo válido.</mat-error>
           }
@@ -198,20 +222,22 @@
 
       <div class="campo">
         <label class="campo__etiqueta" for="correoPagosConfirmacion">
-          <span>Confirmar Correo Exclusivo <b aria-hidden="true">*</b></span>
+          <span>Confirmar Correo (Opcional)</span>
         </label>
         <mat-form-field appearance="outline">
           <mat-icon matPrefix aria-hidden="true">mark_email_read</mat-icon>
           <input
             matInput
             id="correoPagosConfirmacion"
-            type="email"
+            type="text"
+            inputmode="email"
             formControlName="correoPagosConfirmacion"
+            maxlength="100"
             placeholder="Repita el correo"
             autocomplete="email"
           />
-          @if (errorRequerido(formulario, "correoPagosConfirmacion")) {
-            <mat-error>Este campo es obligatorio.</mat-error>
+          @if (errorCampo(formulario, "correoPagosConfirmacion", "maxlength")) {
+            <mat-error>Máximo 100 caracteres.</mat-error>
           } @else if (errorCampo(formulario, "correoPagosConfirmacion", "pattern")) {
             <mat-error>Ingrese un correo válido.</mat-error>
           }
@@ -220,6 +246,11 @@
           <span class="campo__exito">
             <mat-icon aria-hidden="true">check_circle</mat-icon>
             Validado
+          </span>
+        } @else if (formulario.hasError("correoPagosNoCoincide") && formulario.get("correoPagosConfirmacion")?.touched) {
+          <span class="campo__fallo" role="alert">
+            <mat-icon aria-hidden="true">error</mat-icon>
+            El correo de pagos y su confirmación no coinciden.
           </span>
         }
         <span class="campo__ayuda">

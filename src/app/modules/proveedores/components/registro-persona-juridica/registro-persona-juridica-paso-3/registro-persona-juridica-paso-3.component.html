@@ -8,8 +8,14 @@
     icono="folder_supervised"
     titulo="Paso 3: Soportes Documentales, Existencia Legal, RUES y RUP"
     [etiquetas]="['Ley 1150 de 2007', 'Decreto 1082 de 2015']"
-    descripcion="Cargue los soportes en formato PDF (máximo 25 MB por archivo). El RUT debe corresponder al año fiscal corriente y el RUP, cuando aplique, debe estar vigente y firmado digitalmente."
+    descripcion="Cargue los soportes en formato PDF (máximo 5 MB por archivo). El RUT debe corresponder al año fiscal corriente y el RUP, cuando aplique, debe estar vigente y firmado digitalmente."
   ></banner-paso>
+
+  <p class="nota" role="note">
+    <mat-icon aria-hidden="true">info</mat-icon>
+    Los documentos se cargan al gestor documental al seleccionarlos. Si recargas
+    la página, deberás cargarlos de nuevo.
+  </p>
 
   <!-- ───────────────── 1. RUT ───────────────── -->
   <plantilla-tarjeta-contenedora
@@ -50,25 +56,53 @@
         </div>
         <div class="documento__textos">
           <strong>{{ nombreRut }}</strong>
-          <span>{{ tamanoRut }} • PDF cargado correctamente</span>
+          <span>
+            {{ tamanoRut ? tamanoRut + " • " : "" }}
+            @if (estaSubiendo("rutArchivo")) {
+              Cargando al gestor documental…
+            } @else if (tieneError("rutArchivo")) {
+              No se pudo cargar al gestor documental.
+            } @else {
+              PDF cargado correctamente
+            }
+          </span>
         </div>
         <div class="documento__acciones">
-          <button mat-stroked-button type="button" (click)="visualizarRut()">
+          <button
+            class="boton-recto"
+            type="button"
+            [disabled]="estaSubiendo('rutArchivo')"
+            (click)="visualizarRut()"
+          >
             <mat-icon aria-hidden="true">visibility</mat-icon>
             Visualizar PDF
           </button>
-          <button mat-stroked-button type="button" (click)="descargarRut()">
+          <button
+            class="boton-recto"
+            type="button"
+            [disabled]="estaSubiendo('rutArchivo')"
+            (click)="descargarRut()"
+          >
             <mat-icon aria-hidden="true">download</mat-icon>
             Descargar copia
           </button>
           <button
-            mat-stroked-button
             type="button"
-            class="documento__boton"
+            class="documento__boton boton-recto"
+            [disabled]="estaSubiendo('rutArchivo')"
             (click)="archivoRutReemplazo.click()"
           >
             <mat-icon aria-hidden="true">cached</mat-icon>
             Reemplazar
+          </button>
+          <button
+            class="boton-recto"
+            type="button"
+            [disabled]="estaSubiendo('rutArchivo')"
+            (click)="quitarArchivo('rutArchivo')"
+          >
+            <mat-icon aria-hidden="true">delete_outline</mat-icon>
+            Quitar
           </button>
           <input
             #archivoRutReemplazo
@@ -79,6 +113,40 @@
           />
         </div>
       </div>
+
+      @if (estaSubiendo("rutArchivo")) {
+        <p class="documento__estado" role="status" aria-live="polite">
+          <mat-progress-spinner
+            mode="indeterminate"
+            diameter="16"
+            aria-label="Subiendo documento"
+          ></mat-progress-spinner>
+          Subiendo el RUT al gestor documental…
+        </p>
+      } @else if (tieneError("rutArchivo")) {
+        <div class="documento__fallo" role="alert">
+          <mat-icon aria-hidden="true">error_outline</mat-icon>
+          <span>{{ errorDocumento("rutArchivo") }}</span>
+          <div class="documento__fallo-acciones">
+            <button
+              class="boton-recto"
+              type="button"
+              (click)="reintentar('rutArchivo')"
+            >
+              <mat-icon aria-hidden="true">refresh</mat-icon>
+              Reintentar
+            </button>
+            <button
+              class="boton-recto"
+              type="button"
+              (click)="quitarArchivo('rutArchivo')"
+            >
+              <mat-icon aria-hidden="true">delete_outline</mat-icon>
+              Quitar
+            </button>
+          </div>
+        </div>
+      }
     }
 
     @if (errorRut) {
@@ -157,21 +225,44 @@
           </div>
           <div class="documento__textos">
             <strong>{{ nombreRup }}</strong>
-            <span>{{ tamanoRup }} • Firmado digitalmente • Cámara de Comercio</span>
+            <span>
+              {{ tamanoRup ? tamanoRup + " • " : "" }}
+              @if (estaSubiendo("rupArchivo")) {
+                Cargando al gestor documental…
+              } @else if (tieneError("rupArchivo")) {
+                No se pudo cargar al gestor documental.
+              } @else {
+                Firmado digitalmente • Cámara de Comercio
+              }
+            </span>
           </div>
           <div class="documento__acciones">
-            <button mat-stroked-button type="button" (click)="visualizarRup()">
+            <button
+              class="boton-recto"
+              type="button"
+              [disabled]="estaSubiendo('rupArchivo')"
+              (click)="visualizarRup()"
+            >
               <mat-icon aria-hidden="true">visibility</mat-icon>
               Previsualizar
             </button>
             <button
-              mat-stroked-button
               type="button"
-              class="documento__boton"
+              class="documento__boton boton-recto"
+              [disabled]="estaSubiendo('rupArchivo')"
               (click)="archivoRupReemplazo.click()"
             >
               <mat-icon aria-hidden="true">sync</mat-icon>
               Reemplazar
+            </button>
+            <button
+              class="boton-recto"
+              type="button"
+              [disabled]="estaSubiendo('rupArchivo')"
+              (click)="quitarArchivo('rupArchivo')"
+            >
+              <mat-icon aria-hidden="true">delete_outline</mat-icon>
+              Quitar
             </button>
             <input
               #archivoRupReemplazo
@@ -182,6 +273,40 @@
             />
           </div>
         </div>
+
+        @if (estaSubiendo("rupArchivo")) {
+          <p class="documento__estado" role="status" aria-live="polite">
+            <mat-progress-spinner
+              mode="indeterminate"
+              diameter="16"
+              aria-label="Subiendo documento"
+            ></mat-progress-spinner>
+            Subiendo el certificado RUP al gestor documental…
+          </p>
+        } @else if (tieneError("rupArchivo")) {
+          <div class="documento__fallo" role="alert">
+            <mat-icon aria-hidden="true">error_outline</mat-icon>
+            <span>{{ errorDocumento("rupArchivo") }}</span>
+            <div class="documento__fallo-acciones">
+              <button
+                class="boton-recto"
+                type="button"
+                (click)="reintentar('rupArchivo')"
+              >
+                <mat-icon aria-hidden="true">refresh</mat-icon>
+                Reintentar
+              </button>
+              <button
+                class="boton-recto"
+                type="button"
+                (click)="quitarArchivo('rupArchivo')"
+              >
+                <mat-icon aria-hidden="true">delete_outline</mat-icon>
+                Quitar
+              </button>
+            </div>
+          </div>
+        }
       }
 
       @if (errorRup) {

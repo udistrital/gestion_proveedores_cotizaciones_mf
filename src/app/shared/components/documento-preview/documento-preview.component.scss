@@ -1,0 +1,254 @@
+@use "src/app/shared/styles/tokens" as t;
+
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--agora-surface);
+}
+
+.visor {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* ── Cabecera ──────────────────────────────────────────────────────────── */
+.visor__cabecera {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 1rem 1.25rem;
+  background: linear-gradient(
+    135deg,
+    var(--agora-primary) 0%,
+    var(--agora-primary-dark) 100%
+  );
+  color: var(--agora-on-primary);
+}
+
+.visor__icono {
+  display: flex;
+  flex: 0 0 2.75rem;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: var(--agora-radio-md);
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.visor__icono mat-icon {
+  width: 1.5rem;
+  height: 1.5rem;
+  font-size: 1.5rem;
+}
+
+.visor__titulos {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.visor__titulo {
+  overflow: hidden;
+  margin: 0;
+  color: var(--agora-on-primary);
+  font-size: t.$fuente-xl;
+  font-weight: 700;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.visor__subtitulo {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.82);
+  font-size: t.$fuente-sm;
+  line-height: 1.4;
+}
+
+.visor__cerrar {
+  flex: 0 0 auto;
+  --mat-icon-button-icon-color: var(--agora-on-primary);
+  --mat-icon-button-state-layer-color: var(--agora-on-primary);
+  color: var(--agora-on-primary);
+}
+
+/* ── Barra de herramientas ─────────────────────────────────────────────── */
+.visor__barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.35rem 0.75rem;
+  border-bottom: 1px solid var(--agora-borde-tarjeta);
+  background: var(--agora-surface);
+}
+
+.visor__grupo {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+}
+
+.visor__pagina,
+.visor__zoom {
+  min-width: 3.5rem;
+  color: var(--agora-texto-neutro);
+  font-size: t.$fuente-sm;
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.visor__zoom {
+  min-width: 2.75rem;
+}
+
+/* ── Contenido ─────────────────────────────────────────────────────────── */
+.visor__contenido {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: stretch;
+  justify-content: center;
+  min-height: 0;
+  overflow: auto;
+  background:
+    radial-gradient(
+      circle at 20% 10%,
+      rgba(255, 255, 255, 0.55),
+      transparent 45%
+    ),
+    var(--agora-superficie-neutra);
+}
+
+.visor__documento {
+  width: 100%;
+  padding: 1rem;
+}
+
+.visor__estado {
+  display: flex;
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.5rem;
+  background: var(--agora-superficie-neutra);
+  color: var(--agora-text-muted);
+  text-align: center;
+}
+
+.visor__estado p {
+  max-width: 32rem;
+  margin: 0;
+  font-size: t.$fuente-lg;
+  line-height: 1.5;
+}
+
+.visor__estado-pista {
+  max-width: 32rem;
+  color: var(--agora-text-muted);
+  font-size: t.$fuente-sm;
+  line-height: 1.5;
+}
+
+.visor__estado--error {
+  color: var(--agora-error);
+}
+
+.visor__estado--error mat-icon {
+  width: 1.7rem;
+  height: 1.7rem;
+  font-size: 1.7rem;
+}
+
+.visor__estado--error button {
+  margin-top: 0.25rem;
+}
+
+/* ── Pie ───────────────────────────────────────────────────────────────── */
+.visor__pie {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid var(--agora-borde-tarjeta);
+  background: var(--agora-surface);
+}
+
+.visor__pie-nota {
+  color: var(--agora-text-muted);
+  font-size: t.$fuente-xs;
+  line-height: 1.4;
+}
+
+.visor__pie-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* ── Visor PDF ─────────────────────────────────────────────────────────── */
+pdf-viewer {
+  display: block;
+  width: 100%;
+  min-height: 60vh;
+}
+
+:host ::ng-deep .pdfViewer .page {
+  border: 0;
+  box-shadow: 0 10px 28px rgba(33, 20, 20, 0.18);
+}
+
+:host ::ng-deep .pdfViewer .canvasWrapper {
+  border-radius: 0.25rem;
+  overflow: hidden;
+}
+
+@media (max-width: t.$bp-sm) {
+  .visor__cabecera {
+    padding: 0.85rem 1rem;
+  }
+
+  .visor__titulo {
+    font-size: t.$fuente-lg;
+    white-space: normal;
+  }
+
+  .visor__subtitulo {
+    font-size: t.$fuente-xs;
+  }
+
+  .visor__barra {
+    justify-content: center;
+    padding: 0.35rem;
+  }
+
+  .visor__pie {
+    justify-content: center;
+  }
+
+  .visor__pie-nota {
+    width: 100%;
+    text-align: center;
+  }
+
+  .visor__pie-acciones,
+  .visor__pie-acciones > * {
+    width: 100%;
+  }
+}

@@ -69,13 +69,21 @@
           <registro-persona-juridica-paso-1
             [(formulario)]="formulario"
             [catalogos]="catalogos"
+            [contactosMid]="contactosMid"
             [pais]="pais"
+            [paises]="paises"
             [departamentos]="departamentos"
             [ciudades]="ciudadesDomicilio"
+            [departamentosOrigen]="departamentosOrigen"
+            [ciudadesOrigen]="ciudadesOrigen"
             [cargandoDepartamentos]="cargandoDepartamentos"
             [cargandoCiudades]="cargandoCiudadesDomicilio"
+            [cargandoDepartamentosOrigen]="cargandoDepartamentosOrigen"
+            [cargandoCiudadesOrigen]="cargandoCiudadesOrigen"
             [errorDepartamentos]="errorDepartamentos"
             [errorCiudades]="errorCiudadesDomicilio"
+            [errorDepartamentosOrigen]="errorDepartamentosOrigen"
+            [errorCiudadesOrigen]="errorCiudadesOrigen"
             (reintentarDepartamentos)="reintentarCargaDepartamentos()"
             (reintentarCiudades)="reintentarCiudadesDomicilio()"
           ></registro-persona-juridica-paso-1>
@@ -84,11 +92,13 @@
           <registro-persona-juridica-paso-2
             [(formulario)]="formulario"
             [catalogos]="catalogos"
+            [cuentasBancariasMid]="cuentasBancariasMid"
           ></registro-persona-juridica-paso-2>
         }
         @case (3) {
           <registro-persona-juridica-paso-3
             [(formulario)]="formulario"
+            [documentosService]="documentosRegistroService"
           ></registro-persona-juridica-paso-3>
         }
         @case (4) {
@@ -123,9 +133,11 @@
       [esUltimoPaso]="pasoActual === pasos.length"
       [estadoMensaje]="estadoMensaje"
       [estadoDetalle]="estadoDetalle"
-      tituloFinal="Guardar y Registrar"
+      [mostrarGuardar]="false"
+      [deshabilitarContinuar]="guardando || (envioIndeterminado && !reconciliacionContratoDisponible)"
+      tituloFinal="Guardar paso"
       iconoFinal="draw"
-      (regreso)="pasoActual = pasoActual - 1"
+      (regreso)="regresar()"
       (continuar)="continuar()"
       (finalizar)="finalizar()"
     ></barra-acciones-formulario>

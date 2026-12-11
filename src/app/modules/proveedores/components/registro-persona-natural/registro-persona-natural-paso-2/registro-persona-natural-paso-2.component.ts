@@ -5,6 +5,7 @@ import {
   OpcionNatural,
 } from "../registro-persona-natural-catalogos.service";
 import { EstadoCatalogoNatural } from "../registro-persona-natural.component";
+import { CuentaBancariaMid } from "../../../services/gestion-personas-mid.models";
 
 @Component({
   selector: "app-registro-persona-natural-paso-2",
@@ -14,14 +15,15 @@ import { EstadoCatalogoNatural } from "../registro-persona-natural.component";
 })
 export class RegistroPersonaNaturalPaso2Component {
   @Input({ required: true }) afiliacionesFinanzasForm!: FormGroup;
+  @Input() cuentasBancariasMid: CuentaBancariaMid[] = [];
 
   @Input() catalogos: CatalogosPersonaNaturalPaso2 | null = null;
   @Input() estadoCatalogos: EstadoCatalogoNatural = { cargando: false, error: null };
   @Output() reintentarCatalogos = new EventEmitter<void>();
 
   readonly opcionesSiNo = [
-    { value: "no", label: "No, cotizante activo" },
-    { value: "si", label: "Sí, pensionado" },
+    { value: false, label: "No, cotizante activo" },
+    { value: true, label: "Sí, pensionado" },
   ];
 
   /** Referencia estable para no recrear el arreglo en cada detección de cambios. */
@@ -48,13 +50,25 @@ export class RegistroPersonaNaturalPaso2Component {
   }
 
   /** Mensaje de error de un control, o null si no aplica. */
-  mensajeError(controlName: string, tipo: "required" | "email" = "required"): string | null {
+  mensajeError(
+    controlName: string,
+    tipo: "required" | "email" | "maxlength" | "pattern" | "montoCapitalAutorizado" = "required",
+  ): string | null {
     const control = this.afiliacionesFinanzasForm.get(controlName);
     if (!control || !control.touched || !control.hasError(tipo)) {
       return null;
     }
     if (tipo === "email") {
       return "Ingrese un correo electrónico válido.";
+    }
+    if (tipo === "maxlength") {
+      return "El valor supera la longitud máxima permitida.";
+    }
+    if (tipo === "pattern") {
+      return "No use comas, dos puntos ni caracteres de control.";
+    }
+    if (tipo === "montoCapitalAutorizado") {
+      return "Ingrese un monto no negativo menor que 10.000.000.000.000.";
     }
     switch (controlName) {
       case "eps":
@@ -67,8 +81,6 @@ export class RegistroPersonaNaturalPaso2Component {
         return "Seleccione el tipo de cuenta.";
       case "numeroCuentaBancaria":
         return "El número de cuenta es obligatorio.";
-      case "capitalAutorizadoPatrimonio":
-        return "Este valor es obligatorio.";
       case "pensionadoAsignacionRetiro":
         return "Indique si es pensionado.";
       default:

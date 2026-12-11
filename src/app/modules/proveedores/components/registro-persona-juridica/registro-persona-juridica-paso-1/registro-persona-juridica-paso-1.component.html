@@ -33,7 +33,7 @@
             id="nit"
             type="text"
             inputmode="numeric"
-            maxlength="9"
+            maxlength="50"
             formControlName="nit"
             placeholder="Ej. 900845120"
             autocomplete="off"
@@ -41,7 +41,7 @@
           @if (errorRequerido(formulario, "nit")) {
             <mat-error>Este campo es obligatorio.</mat-error>
           } @else if (errorCampo(formulario, "nit", "pattern")) {
-            <mat-error>El NIT debe tener 9 dígitos.</mat-error>
+            <mat-error>Ingrese entre 1 y 50 dígitos.</mat-error>
           }
           @if (formulario.get("nit")?.valid && formulario.get("nit")?.value) {
             <mat-icon matSuffix class="campo__validado" aria-hidden="true">
@@ -85,7 +85,7 @@
             id="nitConfirmacion"
             type="text"
             inputmode="numeric"
-            maxlength="9"
+            maxlength="50"
             formControlName="nitConfirmacion"
             placeholder="Repita el NIT"
             autocomplete="off"
@@ -93,13 +93,18 @@
           @if (errorRequerido(formulario, "nitConfirmacion")) {
             <mat-error>Este campo es obligatorio.</mat-error>
           } @else if (errorCampo(formulario, "nitConfirmacion", "pattern")) {
-            <mat-error>El NIT debe tener 9 dígitos.</mat-error>
+            <mat-error>Ingrese entre 1 y 50 dígitos.</mat-error>
           }
         </mat-form-field>
         @if (nitConfirmado) {
           <span class="campo__exito">
             <mat-icon aria-hidden="true">check_circle</mat-icon>
             Coincidencia exacta
+          </span>
+        } @else if (formulario.hasError("nitNoCoincide") && formulario.get("nitConfirmacion")?.touched) {
+          <span class="campo__fallo" role="alert">
+            <mat-icon aria-hidden="true">error</mat-icon>
+            El NIT y su confirmación no coinciden.
           </span>
         }
       </div>
@@ -125,6 +130,27 @@
         </mat-form-field>
       </div>
 
+      <div class="campo">
+        <label class="campo__etiqueta" for="tipoConformacionLegal">
+          <span>Tipo de Conformación Legal <b aria-hidden="true">*</b></span>
+        </label>
+        <mat-form-field appearance="outline">
+          <mat-select
+            id="tipoConformacionLegal"
+            formControlName="tipoConformacionLegal"
+            placeholder="Seleccione..."
+            aria-label="Tipo de conformación legal de la empresa"
+          >
+            @for (opcion of opcionesTipoConformacionLegal; track opcion.id) {
+              <mat-option [value]="opcion.id">{{ opcion.nombre }}</mat-option>
+            }
+          </mat-select>
+          @if (errorRequerido(formulario, "tipoConformacionLegal")) {
+            <mat-error>Seleccione el tipo de conformación legal.</mat-error>
+          }
+        </mat-form-field>
+      </div>
+
       <div class="campo campo--full">
         <label class="campo__etiqueta" for="razonSocial">
           <span>Razón Social Completa Registrada en Cámara <b aria-hidden="true">*</b></span>
@@ -141,6 +167,12 @@
           />
           @if (errorRequerido(formulario, "razonSocial")) {
             <mat-error>Este campo es obligatorio.</mat-error>
+          }
+          @if (errorCampo(formulario, "razonSocial", "maxlength")) {
+            <mat-error>Máximo 255 caracteres.</mat-error>
+          }
+          @if (errorCampo(formulario, "razonSocial", "pattern")) {
+            <mat-error>No se permiten caracteres de control.</mat-error>
           }
         </mat-form-field>
       </div>
@@ -189,8 +221,8 @@
               placeholder="Seleccione..."
               aria-label="Tipo de documento del representante legal"
             >
-              @for (opcion of opcionesTipoDocumentoRepresentante; track opcion.value) {
-                <mat-option [value]="opcion.value">{{ opcion.label }}</mat-option>
+              @for (opcion of opcionesTipoDocumentoRepresentante; track opcion.id) {
+                <mat-option [value]="opcion.id">{{ opcion.nombre }}</mat-option>
               }
             </mat-select>
             @if (errorRequerido(formulario, "tipoDocumentoRepresentante")) {
@@ -343,8 +375,8 @@
             placeholder="Seleccione..."
             aria-label="Régimen contributivo"
           >
-            @for (opcion of opcionesRegimenContributivo; track opcion) {
-              <mat-option [value]="opcion">{{ opcion }}</mat-option>
+            @for (opcion of opcionesRegimenContributivo; track opcion.id) {
+              <mat-option [value]="opcion.id">{{ opcion.nombre }}</mat-option>
             }
           </mat-select>
           @if (errorRequerido(formulario, "regimenContributivo")) {
@@ -414,138 +446,211 @@
       </div>
 
       <div class="campo">
-        <label class="campo__etiqueta" for="responsableIca">
+        <label class="campo__etiqueta" id="responsable-ica-etiqueta">
           <span>Responsable de ICA (Bogotá D.C. - SHD) <b aria-hidden="true">*</b></span>
         </label>
-        <mat-form-field appearance="outline">
-          <mat-icon matPrefix aria-hidden="true">payments</mat-icon>
-          <mat-select
-            id="responsableIca"
-            formControlName="responsableIca"
-            placeholder="Seleccione..."
-            aria-label="Responsable de ICA"
-          >
-            @for (opcion of opcionesResponsableIca; track opcion) {
-              <mat-option [value]="opcion">{{ opcion }}</mat-option>
-            }
-          </mat-select>
-          @if (errorRequerido(formulario, "responsableIca")) {
-            <mat-error>Seleccione el régimen de ICA.</mat-error>
+        <mat-radio-group
+          formControlName="responsableIca"
+          class="opciones-radio"
+          aria-labelledby="responsable-ica-etiqueta"
+        >
+          @for (opcion of opcionesSiNo; track opcion.value) {
+            <mat-radio-button [value]="opcion.value">{{ opcion.label }}</mat-radio-button>
           }
-        </mat-form-field>
+        </mat-radio-group>
+        @if (errorRequerido(formulario, "responsableIca")) {
+          <span class="campo__fallo" role="alert">Seleccione una opción.</span>
+        }
       </div>
 
       <div class="campo">
-        <label class="campo__etiqueta" for="responsableIva">
+        <label class="campo__etiqueta" id="responsable-iva-etiqueta">
           <span>Responsable de IVA (Cód. 48 RUT) <b aria-hidden="true">*</b></span>
         </label>
-        <mat-form-field appearance="outline">
-          <mat-icon matPrefix aria-hidden="true">percent</mat-icon>
-          <mat-select
-            id="responsableIva"
-            formControlName="responsableIva"
-            placeholder="Seleccione..."
-            aria-label="Responsable de IVA"
-          >
-            @for (opcion of opcionesResponsableIva; track opcion) {
-              <mat-option [value]="opcion">{{ opcion }}</mat-option>
-            }
-          </mat-select>
-          @if (errorRequerido(formulario, "responsableIva")) {
-            <mat-error>Seleccione la condición frente al IVA.</mat-error>
+        <mat-radio-group
+          formControlName="responsableIva"
+          class="opciones-radio"
+          aria-labelledby="responsable-iva-etiqueta"
+        >
+          @for (opcion of opcionesSiNo; track opcion.value) {
+            <mat-radio-button [value]="opcion.value">{{ opcion.label }}</mat-radio-button>
           }
-        </mat-form-field>
+        </mat-radio-group>
+        @if (errorRequerido(formulario, "responsableIva")) {
+          <span class="campo__fallo" role="alert">Seleccione una opción.</span>
+        }
       </div>
 
       <div class="campo">
-        <label class="campo__etiqueta" for="clasificacionPyme">
+        <label class="campo__etiqueta" id="clasificacion-pyme-etiqueta">
           <span>Clasificación PYME / Tamaño Empresarial <b aria-hidden="true">*</b></span>
         </label>
-        <mat-form-field appearance="outline">
-          <mat-icon matPrefix aria-hidden="true">stacked_bar_chart</mat-icon>
-          <mat-select
-            id="clasificacionPyme"
-            formControlName="clasificacionPyme"
-            placeholder="Seleccione..."
-            aria-label="Clasificación PYME"
-          >
-            @for (opcion of opcionesClasificacionPyme; track opcion) {
-              <mat-option [value]="opcion">{{ opcion }}</mat-option>
-            }
-          </mat-select>
-          @if (errorRequerido(formulario, "clasificacionPyme")) {
-            <mat-error>Seleccione el tamaño empresarial.</mat-error>
+        <mat-radio-group
+          formControlName="clasificacionPyme"
+          class="opciones-radio"
+          aria-labelledby="clasificacion-pyme-etiqueta"
+        >
+          @for (opcion of opcionesSiNo; track opcion.value) {
+            <mat-radio-button [value]="opcion.value">{{ opcion.label }}</mat-radio-button>
           }
-        </mat-form-field>
+        </mat-radio-group>
+        @if (errorRequerido(formulario, "clasificacionPyme")) {
+          <span class="campo__fallo" role="alert">Seleccione una opción.</span>
+        }
       </div>
 
       <div class="campo">
-        <label class="campo__etiqueta" for="registroMercantilActivo">
+        <label class="campo__etiqueta" id="registro-mercantil-etiqueta">
           <span>Registro Mercantil / Matrícula Activa <b aria-hidden="true">*</b></span>
         </label>
-        <mat-form-field appearance="outline">
-          <mat-icon matPrefix aria-hidden="true">verified</mat-icon>
-          <mat-select
-            id="registroMercantilActivo"
-            formControlName="registroMercantilActivo"
-            placeholder="Seleccione..."
-            aria-label="Registro mercantil activo"
-          >
-            @for (opcion of opcionesRegistroMercantil; track opcion) {
-              <mat-option [value]="opcion">{{ opcion }}</mat-option>
-            }
-          </mat-select>
-          @if (errorRequerido(formulario, "registroMercantilActivo")) {
-            <mat-error>Indique si la matrícula está activa.</mat-error>
+        <mat-radio-group
+          formControlName="registroMercantilActivo"
+          class="opciones-radio"
+          aria-labelledby="registro-mercantil-etiqueta"
+        >
+          @for (opcion of opcionesSiNo; track opcion.value) {
+            <mat-radio-button [value]="opcion.value">{{ opcion.label }}</mat-radio-button>
           }
-        </mat-form-field>
+        </mat-radio-group>
+        @if (errorRequerido(formulario, "registroMercantilActivo")) {
+          <span class="campo__fallo" role="alert">Seleccione una opción.</span>
+        }
       </div>
 
       <div class="campo">
-        <label class="campo__etiqueta" for="exclusividadImportacion">
+        <label class="campo__etiqueta" id="exclusividad-importacion-etiqueta">
           <span>Exclusividad Producto de Importación <b aria-hidden="true">*</b></span>
         </label>
-        <mat-form-field appearance="outline">
-          <mat-icon matPrefix aria-hidden="true">local_shipping</mat-icon>
-          <mat-select
-            id="exclusividadImportacion"
-            formControlName="exclusividadImportacion"
-            placeholder="Seleccione..."
-            aria-label="Exclusividad de producto de importación"
-          >
-            @for (opcion of opcionesExclusividadImportacion; track opcion) {
-              <mat-option [value]="opcion">{{ opcion }}</mat-option>
-            }
-          </mat-select>
-          @if (errorRequerido(formulario, "exclusividadImportacion")) {
-            <mat-error>Seleccione una opción.</mat-error>
+        <mat-radio-group
+          formControlName="exclusividadImportacion"
+          class="opciones-radio"
+          aria-labelledby="exclusividad-importacion-etiqueta"
+        >
+          @for (opcion of opcionesSiNo; track opcion.value) {
+            <mat-radio-button [value]="opcion.value">{{ opcion.label }}</mat-radio-button>
           }
-        </mat-form-field>
+        </mat-radio-group>
+        @if (errorRequerido(formulario, "exclusividadImportacion")) {
+          <span class="campo__fallo" role="alert">Seleccione una opción.</span>
+        }
       </div>
 
       <div class="campo">
-        <label class="campo__etiqueta" for="calidadGranContribuyente">
+        <label class="campo__etiqueta" id="calidad-gran-contribuyente-etiqueta">
           <span>Calidad de Gran Contribuyente (DIAN) <b aria-hidden="true">*</b></span>
         </label>
-        <mat-form-field appearance="outline">
-          <mat-icon matPrefix aria-hidden="true">military_tech</mat-icon>
-          <mat-select
-            id="calidadGranContribuyente"
-            formControlName="calidadGranContribuyente"
-            placeholder="Seleccione..."
-            aria-label="Calidad de gran contribuyente"
-          >
-            @for (opcion of opcionesCalidadGranContribuyente; track opcion) {
-              <mat-option [value]="opcion">{{ opcion }}</mat-option>
-            }
-          </mat-select>
-          @if (errorRequerido(formulario, "calidadGranContribuyente")) {
-            <mat-error>Seleccione la calidad tributaria.</mat-error>
+        <mat-radio-group
+          formControlName="calidadGranContribuyente"
+          class="opciones-radio"
+          aria-labelledby="calidad-gran-contribuyente-etiqueta"
+        >
+          @for (opcion of opcionesCalidadGranContribuyente; track opcion.value) {
+            <mat-radio-button [value]="opcion.value">{{ opcion.label }}</mat-radio-button>
           }
-        </mat-form-field>
+        </mat-radio-group>
+        @if (errorRequerido(formulario, "calidadGranContribuyente")) {
+          <span class="campo__fallo" role="alert">Seleccione una opción.</span>
+        }
       </div>
     </div>
   </plantilla-tarjeta-contenedora>
+
+  @if (!esProcedenciaNacional) {
+    <plantilla-tarjeta-contenedora
+      icon="public"
+      title="4. Origen de la Empresa"
+      description="País y ciudad de constitución de la sociedad extranjera. El domicilio se registra en la siguiente sección."
+    >
+      <div class="campo-grid campo-grid--four">
+        <div class="campo">
+          <label class="campo__etiqueta" for="paisOrigen">
+            <span>País de Origen <b aria-hidden="true">*</b></span>
+          </label>
+          <app-search-selection
+            id="paisOrigen"
+            formControlName="paisOrigen"
+            [items]="paises"
+            labelKey="nombre"
+            valueKey="id"
+            placeholder="Seleccione un país"
+            ariaLabel="País de origen"
+            noSelectionErrorMessage="Seleccione el país de origen."
+          ></app-search-selection>
+          @if (errorRequerido(formulario, "paisOrigen")) {
+            <span class="campo__fallo" role="alert">Seleccione el país de origen.</span>
+          }
+        </div>
+
+        <div class="campo">
+          <label class="campo__etiqueta" for="departamentoOrigen">
+            <span>Departamento / Estado de Origen</span>
+          </label>
+          <app-search-selection
+            id="departamentoOrigen"
+            formControlName="departamentoOrigen"
+            [items]="departamentosOrigen"
+            labelKey="nombre"
+            valueKey="id"
+            placeholder="Seleccione un departamento"
+            ariaLabel="Departamento de origen"
+            noSelectionErrorMessage="Seleccione el departamento."
+          ></app-search-selection>
+          @if (cargandoDepartamentosOrigen) {
+            <span class="campo__ayuda">Cargando departamentos…</span>
+          } @else if (errorDepartamentosOrigen) {
+            <span class="campo__fallo" role="alert">{{ errorDepartamentosOrigen }}</span>
+          } @else if (departamentosOrigen.length === 0) {
+            <span class="campo__ayuda">El país no tiene departamentos en el catálogo.</span>
+          }
+        </div>
+
+        <div class="campo">
+          <label class="campo__etiqueta" for="ciudadOrigen">
+            <span>Ciudad de Origen</span>
+          </label>
+          <app-search-selection
+            id="ciudadOrigen"
+            formControlName="ciudadOrigen"
+            [items]="ciudadesOrigen"
+            labelKey="nombre"
+            valueKey="id"
+            placeholder="Seleccione una ciudad"
+            ariaLabel="Ciudad de origen"
+            noSelectionErrorMessage="Seleccione la ciudad."
+          ></app-search-selection>
+          @if (cargandoCiudadesOrigen) {
+            <span class="campo__ayuda">Cargando ciudades…</span>
+          } @else if (errorCiudadesOrigen) {
+            <span class="campo__fallo" role="alert">{{ errorCiudadesOrigen }}</span>
+          } @else if (formulario.get("departamentoOrigen")?.value && ciudadesOrigen.length === 0) {
+            <span class="campo__ayuda">El departamento no tiene ciudades en el catálogo.</span>
+          }
+        </div>
+
+        <div class="campo">
+          <label class="campo__etiqueta" for="codigoPostal">
+            <span>Código Postal</span>
+          </label>
+          <mat-form-field appearance="outline">
+            <input
+              matInput
+              id="codigoPostal"
+              type="text"
+              formControlName="codigoPostal"
+              maxlength="16"
+              placeholder="Código postal"
+              autocomplete="postal-code"
+            />
+            @if (errorCampo(formulario, "codigoPostal", "maxlength")) {
+              <mat-error>Máximo 16 caracteres.</mat-error>
+            } @else if (errorCampo(formulario, "codigoPostal", "pattern")) {
+              <mat-error>No use caracteres de control.</mat-error>
+            }
+          </mat-form-field>
+        </div>
+      </div>
+    </plantilla-tarjeta-contenedora>
+  }
 
   <!-- ───────────────── 4. DOMICILIO Y CONTACTO ───────────────── -->
   <plantilla-tarjeta-contenedora
@@ -555,19 +660,22 @@
   >
     <div class="campo-grid campo-grid--three">
       <div class="campo">
-        <label class="campo__etiqueta" for="pais">
-          <span>País</span>
+        <label class="campo__etiqueta" for="paisDomicilio">
+          <span>País de Domicilio <b aria-hidden="true">*</b></span>
         </label>
-        <mat-form-field appearance="outline">
-          <input
-            matInput
-            id="pais"
-            type="text"
-            [value]="pais?.nombre ?? 'Colombia'"
-            readonly
-            aria-label="País de domicilio"
-          />
-        </mat-form-field>
+        <app-search-selection
+          id="paisDomicilio"
+          formControlName="paisDomicilio"
+          [items]="paises"
+          labelKey="nombre"
+          valueKey="id"
+          placeholder="Seleccione un país"
+          ariaLabel="País de domicilio"
+          noSelectionErrorMessage="Seleccione el país de domicilio."
+        ></app-search-selection>
+        @if (errorRequerido(formulario, "paisDomicilio")) {
+          <span class="campo__fallo" role="alert">Seleccione el país de domicilio.</span>
+        }
       </div>
 
       <div class="campo">
@@ -627,13 +735,37 @@
       </div>
     </div>
 
-    <direccion-dian
-      [formGroup]="formulario"
-      controlVia="tipoVia"
-      controlInterior="interiorTipo"
-      [opcionesVia]="opcionesTipoVia"
-      [opcionesInterior]="opcionesTipoInterior"
-    ></direccion-dian>
+    @if (esDomicilioColombia) {
+      <direccion-dian
+        [formGroup]="formulario"
+        controlVia="tipoVia"
+        controlInterior="interiorTipo"
+        [opcionesVia]="opcionesTipoVia"
+        [opcionesInterior]="opcionesTipoInterior"
+      ></direccion-dian>
+    } @else {
+      <div class="campo">
+        <label class="campo__etiqueta" for="direccionExterior">
+          <span>Dirección de Domicilio en el Exterior <b aria-hidden="true">*</b></span>
+        </label>
+        <mat-form-field appearance="outline">
+          <mat-icon matPrefix aria-hidden="true">public</mat-icon>
+          <textarea
+            matInput
+            id="direccionExterior"
+            formControlName="direccionExterior"
+            rows="3"
+            placeholder="Calle, número, ciudad, estado/provincia y código postal"
+          ></textarea>
+          @if (errorRequerido(formulario, "direccionExterior")) {
+            <mat-error>Ingrese la dirección de domicilio en el exterior.</mat-error>
+          }
+        </mat-form-field>
+        <span class="campo__ayuda">
+          Si el país seleccionado tiene departamentos/ciudades en el catálogo, también puede seleccionarlos arriba.
+        </span>
+      </div>
+    }
 
     <h3 class="seccion-titulo">
       <mat-icon aria-hidden="true">contact_phone</mat-icon>
@@ -683,6 +815,12 @@
             <mat-error>Ingrese un correo válido.</mat-error>
           }
         </mat-form-field>
+        @if (formulario.hasError("correoNotificacionesNoCoincide") && formulario.get("correoNotificacionesConfirmacion")?.touched) {
+          <span class="campo__fallo" role="alert">
+            <mat-icon aria-hidden="true">error</mat-icon>
+            El correo y su confirmación no coinciden.
+          </span>
+        }
       </div>
 
       <div class="campo">
@@ -782,5 +920,30 @@
         </mat-form-field>
       </div>
     </div>
+
+    @if (contactosMid.length > 0) {
+      <section aria-label="Contactos consultados en el MID">
+        <h4>Contactos registrados en el MID</h4>
+        <ul>
+          @for (contacto of contactosMid; track $index) {
+            <li>
+              <strong>{{ contacto.NombreContacto || "Contacto MID" }}</strong>
+              @if (contacto.TipoCanalContactoId !== undefined) {
+                <span>Canal ID: {{ contacto.TipoCanalContactoId }}.</span>
+              }
+              @if (contacto.ValorEspecifico) {
+                <span>Valor: {{ contacto.ValorEspecifico }}.</span>
+              }
+              @if (contacto.Proposito) {
+                <span>Propósito: {{ contacto.Proposito }}.</span>
+              }
+              @if (contacto.Extension) {
+                <span>Extensión: {{ contacto.Extension }}.</span>
+              }
+            </li>
+          }
+        </ul>
+      </section>
+    }
   </plantilla-tarjeta-contenedora>
 </div>

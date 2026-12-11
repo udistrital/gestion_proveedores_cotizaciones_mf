@@ -4,11 +4,7 @@ import {
   CatalogosPersonaJuridica,
   OpcionCatalogo,
 } from '../services/registro-persona-juridica-catalogos.service';
-
-interface Opcion<T> {
-  label: string;
-  value: T;
-}
+import { CuentaBancariaMid } from '../../../services/gestion-personas-mid.models';
 
 @Component({
   selector: 'registro-persona-juridica-paso-2',
@@ -18,6 +14,7 @@ interface Opcion<T> {
 })
 export class RegistroPersonaJuridicaPaso2Component {
   @Input() formulario: FormGroup = new FormGroup({});
+  @Input() cuentasBancariasMid: CuentaBancariaMid[] = [];
   @Input() catalogos: CatalogosPersonaJuridica | null = null;
   @Output() formularioChange = new EventEmitter<FormGroup>();
 
@@ -32,11 +29,9 @@ export class RegistroPersonaJuridicaPaso2Component {
     return this.catalogos?.tiposCuentaBancaria ?? this.sinOpciones;
   }
 
-  readonly opcionesTipoConformacion: Opcion<string>[] = [
-    { label: 'Individual / Principal', value: 'individual' },
-    { label: 'Conjunta / Mancomunada', value: 'conjunta' },
-    { label: 'Consorcio / Unión Temporal', value: 'consorcial' },
-  ];
+  get opcionesTipoConformacion(): OpcionCatalogo[] {
+    return this.catalogos?.tipoConformacion ?? this.sinOpciones;
+  }
 
   /** true cuando los dos números de cuenta coinciden y no están vacíos. */
   get coincideCuenta(): boolean {

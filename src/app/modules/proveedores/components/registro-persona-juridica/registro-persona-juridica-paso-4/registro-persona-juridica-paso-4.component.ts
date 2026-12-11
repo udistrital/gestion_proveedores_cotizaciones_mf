@@ -47,6 +47,11 @@ export class RegistroPersonaJuridicaPaso4Component
   /** Opciones ya filtradas; se recalculan al cambiar catálogo o selección. */
   actividadesCiiuDisponibles: OpcionCiiu[] = [];
 
+  private readonly comparadorCiiu = new Intl.Collator('es-CO', {
+    sensitivity: 'accent',
+    usage: 'sort',
+  });
+
   /** Anuncio para lectores de pantalla después de agregar o retirar. */
   anuncioCiiu = '';
 
@@ -167,6 +172,7 @@ export class RegistroPersonaJuridicaPaso4Component
     const seleccionadas = new Set(this.idsSeleccionados());
     this.actividadesCiiuDisponibles = this.catalogoCiiu
       .filter(actividad => !seleccionadas.has(actividad.id))
+      .sort((a, b) => this.comparadorCiiu.compare(a.nombre, b.nombre))
       .map(actividad => ({
         id: actividad.id,
         etiqueta: `${actividad.codigo ?? actividad.id} — ${actividad.nombre}`,

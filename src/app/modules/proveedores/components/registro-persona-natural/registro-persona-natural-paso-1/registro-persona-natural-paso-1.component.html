@@ -41,6 +41,9 @@
             @if (errorRequerido(identificacionForm, "primerApellido")) {
               <mat-error>Este campo es obligatorio.</mat-error>
             }
+            @if (errorCampo(identificacionForm, "primerApellido", "maxlength")) {
+              <mat-error>Máximo 100 caracteres.</mat-error>
+            }
           </mat-form-field>
         </div>
 
@@ -57,6 +60,9 @@
               placeholder="Ej. Pérez"
               autocomplete="additional-name"
             />
+            @if (errorCampo(identificacionForm, "segundoApellido", "maxlength")) {
+              <mat-error>Máximo 100 caracteres.</mat-error>
+            }
           </mat-form-field>
         </div>
 
@@ -76,6 +82,9 @@
             @if (errorRequerido(identificacionForm, "primerNombre")) {
               <mat-error>Este campo es obligatorio.</mat-error>
             }
+            @if (errorCampo(identificacionForm, "primerNombre", "maxlength")) {
+              <mat-error>Máximo 100 caracteres.</mat-error>
+            }
           </mat-form-field>
         </div>
 
@@ -92,6 +101,9 @@
               placeholder="Ej. Javier"
               autocomplete="additional-name"
             />
+            @if (errorCampo(identificacionForm, "segundoNombre", "maxlength")) {
+              <mat-error>Máximo 100 caracteres.</mat-error>
+            }
           </mat-form-field>
         </div>
       </div>
@@ -113,7 +125,7 @@
               placeholder="Seleccione..."
             >
               <mat-option value="">Seleccione...</mat-option>
-              @for (opcion of opciones("tiposDocumento"); track opcion.id) {
+              @for (opcion of opcionesTipoDocumento; track opcion.id) {
                 <mat-option [value]="opcion.id">{{ opcion.nombre }}</mat-option>
               }
             </mat-select>
@@ -134,7 +146,7 @@
               placeholder="Seleccione..."
             >
               <mat-option value="">Seleccione...</mat-option>
-              @for (opcion of opciones("tiposDocumento"); track opcion.id) {
+              @for (opcion of opcionesTipoDocumento; track opcion.id) {
                 <mat-option [value]="opcion.id">{{ opcion.nombre }}</mat-option>
               }
             </mat-select>
@@ -165,9 +177,11 @@
             }
             @if (errorCampo(identificacionForm, "numeroDocumento", "pattern")) {
               <mat-error>
-                El número de documento no tiene un formato válido para el tipo
-                seleccionado.
+                No use espacios internos, comas, dos puntos ni caracteres de control.
               </mat-error>
+            }
+            @if (errorCampo(identificacionForm, "numeroDocumento", "maxlength")) {
+              <mat-error>Máximo 50 caracteres.</mat-error>
             }
           </mat-form-field>
         </div>
@@ -190,9 +204,11 @@
             }
             @if (errorCampo(identificacionForm, "confirmarNumeroDocumento", "pattern")) {
               <mat-error>
-                El número de documento no tiene un formato válido para el tipo
-                seleccionado.
+                No use espacios internos, comas, dos puntos ni caracteres de control.
               </mat-error>
+            }
+            @if (errorCampo(identificacionForm, "confirmarNumeroDocumento", "maxlength")) {
+              <mat-error>Máximo 50 caracteres.</mat-error>
             }
             @if (errorCoinciden(identificacionForm, "confirmarNumeroDocumento")) {
               <mat-error>Los números de documento no coinciden.</mat-error>
@@ -229,7 +245,7 @@
         <campo-fecha
           formControlName="fechaExpedicion"
           etiqueta="Fecha Expedición"
-          [requerido]="true"
+          [max]="fechaMaxima"
         ></campo-fecha>
 
         <div class="campo">
@@ -289,7 +305,7 @@
         <campo-fecha
           formControlName="fechaNacimiento"
           etiqueta="Fecha de Nacimiento"
-          [requerido]="true"
+          [max]="fechaMaxima"
         ></campo-fecha>
 
         <div class="campo">
@@ -323,6 +339,9 @@
             ariaLabel="País de nacimiento"
             noSelectionErrorMessage="Seleccione un país."
           ></app-search-selection>
+          @if (errorRequerido(identificacionForm, "paisNacimiento")) {
+            <span class="campo__fallo" role="alert">Seleccione el país de nacimiento.</span>
+          }
         </div>
 
         <div class="campo">
@@ -378,7 +397,7 @@
           <mat-form-field appearance="outline">
             <mat-select id="grupoEtnico" formControlName="grupoEtnico" placeholder="Seleccione...">
               <mat-option value="">Seleccione...</mat-option>
-              @for (opcion of opciones("grupoEtnico"); track opcion.id) {
+              @for (opcion of opcionesGrupoEtnico; track opcion.id) {
                 <mat-option [value]="opcion.id">{{ opcion.nombre }}</mat-option>
               }
             </mat-select>
@@ -591,7 +610,7 @@
           <mat-form-field appearance="outline">
             <mat-select id="discapacidad" formControlName="discapacidad" placeholder="Seleccione...">
               <mat-option value="">Seleccione...</mat-option>
-              @for (opcion of opciones("discapacidad"); track opcion.id) {
+              @for (opcion of opcionesDiscapacidad; track opcion.id) {
                 <mat-option [value]="opcion.id">{{ opcion.nombre }}</mat-option>
               }
             </mat-select>
@@ -600,6 +619,26 @@
             }
           </mat-form-field>
         </div>
+
+        @if (caracterizacionForm.get("personasACargo")?.value === true) {
+          <div class="campo-grid campo-grid--two">
+            <mat-checkbox formControlName="dependienteHijoMejorEdad">
+              Hijo menor de edad
+            </mat-checkbox>
+            <mat-checkbox formControlName="dependienteHijoMenos23Estudiando">
+              Hijo menor de 23 años estudiando
+            </mat-checkbox>
+            <mat-checkbox formControlName="dependienteHijoMas23Discapacitado">
+              Hijo mayor de 23 años con discapacidad
+            </mat-checkbox>
+            <mat-checkbox formControlName="dependienteConyuge">
+              Cónyuge o compañero(a) permanente
+            </mat-checkbox>
+            <mat-checkbox formControlName="dependientePadreOHermano">
+              Padre, madre o hermano(a) a cargo
+            </mat-checkbox>
+          </div>
+        }
       </div>
 
       <h3 class="seccion-titulo">
@@ -826,6 +865,100 @@
         </mat-form-field>
       </div>
     </div>
+
+    <div [formGroup]="tributarioForm" class="campo-grid campo-grid--three">
+      @if (tributarioForm.get("medicinaPrepagada")?.value === true) {
+        <div class="campo">
+          <label class="campo__etiqueta" for="valorUvtPrepagada">
+            <span>Valor UVT Medicina Prepagada <b aria-hidden="true">*</b></span>
+          </label>
+          <mat-form-field appearance="outline">
+            <input
+              matInput
+              id="valorUvtPrepagada"
+              type="number"
+              min="0"
+              formControlName="valorUvtPrepagada"
+              placeholder="Valor en UVT"
+            />
+            @if (errorRequerido(tributarioForm, "valorUvtPrepagada")) {
+              <mat-error>Ingrese el valor en UVT.</mat-error>
+            } @else if (errorCampo(tributarioForm, "valorUvtPrepagada", "montoCapitalAutorizado")) {
+              <mat-error>Ingrese un valor numérico mayor o igual a 0.</mat-error>
+            }
+          </mat-form-field>
+        </div>
+      }
+
+      @if (tributarioForm.get("cuentaAfc")?.value === true) {
+        <div class="campo">
+          <label class="campo__etiqueta" for="interesViviendaAfc">
+            <span>Interés Vivienda AFC (0 a 1) <b aria-hidden="true">*</b></span>
+          </label>
+          <mat-form-field appearance="outline">
+            <input
+              matInput
+              id="interesViviendaAfc"
+              type="number"
+              min="0"
+              max="1"
+              step="0.0001"
+              formControlName="interesViviendaAfc"
+              placeholder="Ej. 0.05"
+            />
+            @if (errorRequerido(tributarioForm, "interesViviendaAfc")) {
+              <mat-error>Ingrese el interés AFC.</mat-error>
+            } @else if (errorCampo(tributarioForm, "interesViviendaAfc", "interesAfc")) {
+              <mat-error>El interés debe estar entre 0 y 1.</mat-error>
+            }
+          </mat-form-field>
+        </div>
+
+        <div class="campo">
+          <label class="campo__etiqueta" for="valorAfc">
+            <span>Valor AFC <b aria-hidden="true">*</b></span>
+          </label>
+          <mat-form-field appearance="outline">
+            <input
+              matInput
+              id="valorAfc"
+              type="number"
+              min="0"
+              formControlName="valorAfc"
+              placeholder="Valor en pesos"
+            />
+            @if (errorRequerido(tributarioForm, "valorAfc")) {
+              <mat-error>Ingrese el valor AFC.</mat-error>
+            } @else if (errorCampo(tributarioForm, "valorAfc", "montoCapitalAutorizado")) {
+              <mat-error>Ingrese un valor numérico mayor o igual a 0.</mat-error>
+            }
+          </mat-form-field>
+        </div>
+      }
+
+      @if (tributarioForm.get("aportesPensionVoluntaria")?.value === true) {
+        <div class="campo">
+          <label class="campo__etiqueta" for="valorPensionVoluntaria">
+            <span>Valor Pensión Voluntaria <b aria-hidden="true">*</b></span>
+          </label>
+          <mat-form-field appearance="outline">
+            <input
+              matInput
+              id="valorPensionVoluntaria"
+              type="number"
+              min="0"
+              formControlName="valorPensionVoluntaria"
+              placeholder="Valor en pesos"
+            />
+            @if (errorRequerido(tributarioForm, "valorPensionVoluntaria")) {
+              <mat-error>Ingrese el valor de pensión voluntaria.</mat-error>
+            } @else if (errorCampo(tributarioForm, "valorPensionVoluntaria", "montoCapitalAutorizado")) {
+              <mat-error>Ingrese un valor numérico mayor o igual a 0.</mat-error>
+            }
+          </mat-form-field>
+        </div>
+      }
+    </div>
   </plantilla-tarjeta-contenedora>
 
   <!-- ──────────────────── 4. CONTACTO Y RESIDENCIA ─────────────────────── -->
@@ -838,19 +971,21 @@
       <div class="campo-grid campo-grid--three">
         <div class="campo">
           <label class="campo__etiqueta" for="paisResidencia">
-            <span>País de Residencia</span>
+            <span>País de Residencia <b aria-hidden="true">*</b></span>
           </label>
-          <mat-form-field appearance="outline">
-            <input
-              matInput
-              id="paisResidencia"
-              type="text"
-              [value]="paisResidenciaNombre"
-              readonly
-              aria-label="País de residencia"
-            />
-            <mat-icon matSuffix aria-hidden="true">lock</mat-icon>
-          </mat-form-field>
+          <app-search-selection
+            id="paisResidencia"
+            formControlName="paisResidencia"
+            [items]="opciones('paises')"
+            labelKey="nombre"
+            valueKey="id"
+            placeholder="Seleccione un país"
+            ariaLabel="País de residencia"
+            noSelectionErrorMessage="Seleccione el país de residencia."
+          ></app-search-selection>
+          @if (errorRequerido(residenciaForm, "paisResidencia")) {
+            <span class="campo__fallo" role="alert">Seleccione el país de residencia.</span>
+          }
         </div>
 
         <div class="campo">
@@ -892,17 +1027,41 @@
         </div>
       </div>
 
-      <direccion-dian
-        [formGroup]="residenciaForm"
-        controlVia="via"
-        controlDetalleVia="detalleVia"
-        controlNumeroCruce="numeroCruce"
-        controlPlacaPuerta="placaPuerta"
-        controlInterior="interior1"
-        controlDetalleInterior="detalleInterior"
-        [opcionesVia]="opciones('tiposVia')"
-        [opcionesInterior]="opciones('tiposInterior')"
-      ></direccion-dian>
+      @if (esResidenciaColombia) {
+        <direccion-dian
+          [formGroup]="residenciaForm"
+          controlVia="via"
+          controlDetalleVia="detalleVia"
+          controlNumeroCruce="numeroCruce"
+          controlPlacaPuerta="placaPuerta"
+          controlInterior="interior1"
+          controlDetalleInterior="detalleInterior"
+          [opcionesVia]="opciones('tiposVia')"
+          [opcionesInterior]="opciones('tiposInterior')"
+        ></direccion-dian>
+      } @else {
+        <div class="campo">
+          <label class="campo__etiqueta" for="direccionExterior">
+            <span>Dirección de Residencia en el Exterior <b aria-hidden="true">*</b></span>
+          </label>
+          <mat-form-field appearance="outline">
+            <mat-icon matPrefix aria-hidden="true">public</mat-icon>
+            <textarea
+              matInput
+              id="direccionExterior"
+              formControlName="direccionExterior"
+              rows="3"
+              placeholder="Calle, número, ciudad, estado/provincia y código postal"
+            ></textarea>
+            @if (errorRequerido(residenciaForm, "direccionExterior")) {
+              <mat-error>Ingrese la dirección de residencia en el exterior.</mat-error>
+            }
+          </mat-form-field>
+          <span class="campo__ayuda">
+            Si el país seleccionado tiene departamentos/ciudades en el catálogo, también puede seleccionarlos arriba.
+          </span>
+        </div>
+      }
     </div>
 
     <h3 class="seccion-titulo">
@@ -1073,6 +1232,31 @@
         </mat-form-field>
       </div>
     </div>
+
+    @if (contactosMid.length > 0) {
+      <section aria-label="Contactos consultados en el MID">
+        <h4>Contactos registrados en el MID</h4>
+        <ul>
+          @for (contacto of contactosMid; track $index) {
+            <li>
+              <strong>{{ contacto.NombreContacto || "Contacto MID" }}</strong>
+              @if (contacto.TipoCanalContactoId !== undefined) {
+                <span>Canal ID: {{ contacto.TipoCanalContactoId }}.</span>
+              }
+              @if (contacto.ValorEspecifico) {
+                <span>Valor: {{ contacto.ValorEspecifico }}.</span>
+              }
+              @if (contacto.Proposito) {
+                <span>Propósito: {{ contacto.Proposito }}.</span>
+              }
+              @if (contacto.Extension) {
+                <span>Extensión: {{ contacto.Extension }}.</span>
+              }
+            </li>
+          }
+        </ul>
+      </section>
+    }
   </plantilla-tarjeta-contenedora>
 </div>
 

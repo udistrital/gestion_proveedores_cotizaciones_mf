@@ -12,25 +12,6 @@
 
   <div class="registro-persona-natural-contenido">
 
-  @if (borradorRestaurado) {
-    <section class="aviso-borrador" role="status">
-      <div class="aviso-borrador__texto">
-        <strong>Se restauró un borrador anterior.</strong>
-        <span>
-          Los archivos adjuntos no se guardan en el navegador; vuelva a
-          cargarlos en el paso de documentos si los necesita.
-        </span>
-      </div>
-      <button
-        class="aviso-borrador__descartar"
-        type="button"
-        (click)="descartarBorrador()"
-      >
-        Descartar borrador
-      </button>
-    </section>
-  }
-
   <!-- ========================================================= -->
   <!-- STEPPER                                                   -->
   <!-- ========================================================= -->
@@ -99,6 +80,7 @@
           [tributarioForm]="tributarioForm"
           [residenciaForm]="residenciaForm"
           [contactoForm]="contactoForm"
+          [contactosMid]="contactosMid"
           [catalogos]="catalogosPaso1"
           [estadoCatalogos]="estadoPaso1"
           [geografia]="geografia"
@@ -115,6 +97,7 @@
       @if (currentStep === 2) {
         <app-registro-persona-natural-paso-2
           [afiliacionesFinanzasForm]="afiliacionesFinanzasForm"
+          [cuentasBancariasMid]="cuentasBancariasMid"
           [catalogos]="catalogosPaso2"
           [estadoCatalogos]="estadoPaso2"
           (reintentarCatalogos)="cargarCatalogosPaso2()"
@@ -129,9 +112,9 @@
       @if (currentStep === 3) {
         <app-registro-persona-natural-paso-3
           [documentosForm]="documentosForm"
+          [documentosService]="documentosRegistroService"
           [declaranteRenta]="declaranteRenta"
           (estadoCambio)="estadoMensaje = $event.mensaje; estadoDetalle = $event.detalle"
-          (solicitarPersistencia)="persistirBorrador($event)"
           (editarDeclaranteRenta)="irAlPaso(1)"
         ></app-registro-persona-natural-paso-3>
       }
@@ -172,8 +155,10 @@
       [esUltimoPaso]="currentStep === totalSteps"
       [estadoMensaje]="estadoMensaje"
       [estadoDetalle]="estadoDetalle"
+      [mostrarGuardar]="false"
+      [deshabilitarContinuar]="guardando || (envioIndeterminado && !reconciliacionContratoDisponible)"
+      tituloFinal="Guardar paso"
       (regreso)="regresar()"
-      (guardar)="guardarBorrador()"
       (continuar)="continuar()"
       (finalizar)="finalizarRegistro()"
     ></barra-acciones-formulario>

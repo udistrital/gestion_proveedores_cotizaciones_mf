@@ -5,6 +5,7 @@ import { environment } from 'src/environments/environment';
 import {
   descartarRegistrosVacios,
   obtenerTodasLasPaginas,
+  ordenarOpcionesAlfabeticamente,
 } from '../registro-persona-juridica/services/registro-persona-juridica-paginacion';
 
 type Registro = Record<string, unknown>;
@@ -53,6 +54,7 @@ export interface CatalogosPersonaNaturalPaso1 {
   discapacidad: OpcionNatural[];
   tiposVia: OpcionNatural[];
   tiposInterior: OpcionNatural[];
+  canalesContacto: OpcionNatural[];
 }
 
 export type CatalogosUbicacionesPaso1 = Pick<
@@ -89,7 +91,7 @@ export class RegistroPersonaNaturalCatalogosService {
 
   obtenerCatalogosTercerosPaso1(): Observable<CatalogosTercerosPaso1> {
     return forkJoin({
-      tiposDocumento: this.opciones(`${this.tercerosUrl}/tipo_documento`, undefined, false),
+      tiposDocumento: this.obtenerTiposDocumento(),
       genero: this.complementaria('Grupo_6'),
       perfilRolPrincipal: this.complementaria('Grupo_5'),
       grupoEtnico: this.complementaria('Grupo_3'),
@@ -97,7 +99,12 @@ export class RegistroPersonaNaturalCatalogosService {
       orientacionSexual: this.complementaria('ORIENTACION_SEXUAL'),
       estadoCivil: this.complementaria('Grupo_2'),
       discapacidad: this.complementaria('Grupo_1'),
+      canalesContacto: this.parametro('MED_COMUNICACION'),
     });
+  }
+
+  obtenerTiposDocumento(): Observable<OpcionNatural[]> {
+    return this.opciones(`${this.tercerosUrl}/tipo_documento`, undefined, false);
   }
 
   obtenerCatalogosPaso2(): Observable<CatalogosPersonaNaturalPaso2> {
@@ -149,7 +156,40 @@ export class RegistroPersonaNaturalCatalogosService {
             hijos.set(hijo['Id'], { id: hijo['Id'], nombre: hijo['Nombre'] });
           }
         }
-        return [...hijos.values()];
+        return ordenarOpcionesAlfabeticamente([...hijos.values()]);
+      }),
+    );
+  }
+
+  obtenerPadre(idHijo: number, codigoTipoPadre: 'D' | 'P'): Observable<number | null> {
+    return this.consultar(
+      `${this.ubicacionesUrl}/relacion_lugares`,
+      `LugarHijoId.Id:${idHijo}`,
+      false,
+    ).pipe(
+      map(relaciones => {
+        const padres = new Set<number>();
+        for (const relacion of relaciones) {
+          const padre = this.objeto(relacion['LugarPadreId']);
+          const hijo = this.objeto(relacion['LugarHijoId']);
+          const tipoPadre = this.objeto(padre?.['TipoLugarId']);
+          const tipoRelacion = this.objeto(relacion['TipoRelacionLugarId']);
+          const padreId = padre?.['Id'];
+          if (
+            relacion['Activo'] !== false
+            && tipoRelacion?.['CodigoAbreviacion'] === 'CON'
+            && hijo?.['Id'] === idHijo
+            && padre
+            && padre['Activo'] !== false
+            && tipoPadre?.['CodigoAbreviacion'] === codigoTipoPadre
+            && typeof padreId === 'number'
+            && Number.isSafeInteger(padreId)
+            && padreId > 0
+          ) {
+            padres.add(padreId);
+          }
+        }
+        return padres.size === 1 ? [...padres][0] : null;
       }),
     );
   }
@@ -177,13 +217,15 @@ export class RegistroPersonaNaturalCatalogosService {
       false,
     ).pipe(
       map(lugares =>
-        lugares
-          .filter(
-            lugar =>
-              lugar['Activo'] !== false
-              && this.objeto(lugar['TipoLugarId'])?.['CodigoAbreviacion'] === codigoTipoLugar,
-          )
-          .map(lugar => ({ id: lugar['Id'] as number, nombre: this.nombre(lugar) })),
+        ordenarOpcionesAlfabeticamente(
+          lugares
+            .filter(
+              lugar =>
+                lugar['Activo'] !== false
+                && this.objeto(lugar['TipoLugarId'])?.['CodigoAbreviacion'] === codigoTipoLugar,
+            )
+            .map(lugar => ({ id: lugar['Id'] as number, nombre: this.nombre(lugar) })),
+        ),
       ),
     );
   }
@@ -209,17 +251,8 @@ export class RegistroPersonaNaturalCatalogosService {
                 && registro['Descripcion'].trim().length > 0
                 ? registro['Descripcion']
                 : undefined,
-            orden: registro['NumeroOrden'],
           }));
-        const ordenadas = opciones.every(opcion => typeof opcion.orden === 'number')
-          ? [...opciones].sort((a, b) => Number(a.orden) - Number(b.orden))
-          : opciones;
-        return ordenadas.map(({ id, nombre, codigo, descripcion }) => ({
-          id,
-          nombre,
-          codigo,
-          descripcion,
-        }));
+        return ordenarOpcionesAlfabeticamente(opciones);
       }),
     );
   }

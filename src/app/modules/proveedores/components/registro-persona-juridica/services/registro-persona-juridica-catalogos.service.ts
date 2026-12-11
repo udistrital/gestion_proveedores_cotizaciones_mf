@@ -5,6 +5,7 @@ import {
   forkJoin,
   map,
   Observable,
+  of,
   shareReplay,
   throwError,
 } from "rxjs";
@@ -12,7 +13,9 @@ import { environment } from "src/environments/environment";
 import {
   obtenerTodasLasPaginas,
   descartarRegistrosVacios,
+  ordenarOpcionesAlfabeticamente,
 } from "./registro-persona-juridica-paginacion";
+import { TIPOS_CONFORMACION_CUENTA } from "../../../services/gestion-personas-caracterizacion.mapper";
 
 interface GrupoInfoComplementaria {
   Id: number;
@@ -81,6 +84,7 @@ export const PREGUNTAS_BOOLEANAS_PERSONA_JURIDICA = {
 export interface CatalogosPersonaJuridica {
   procedencia: OpcionCatalogo[];
   tipoOrganizacion: OpcionCatalogo[];
+  tipoConformacionLegal: OpcionCatalogo[];
   tamanoEmpresa: OpcionCatalogo[];
   tipoCapital: OpcionCatalogo[];
   camaraComercio: OpcionCatalogo[];
@@ -88,18 +92,21 @@ export interface CatalogosPersonaJuridica {
   tipoDocumento: OpcionCatalogo[];
   actividadEconomicaCiiu: OpcionCatalogo[];
   tipoDeclaracion: OpcionCatalogo[];
+  regimenContributivo: OpcionCatalogo[];
+  tipoConformacion: OpcionCatalogo[];
   cargo: OpcionCatalogo[];
   entidadesBancarias: OpcionCatalogo[];
   tiposCuentaBancaria: OpcionCatalogo[];
   tipoVia: OpcionCatalogo[];
   tipoInterior: OpcionCatalogo[];
+  canalesContacto: OpcionCatalogo[];
 }
 
 // Las vías e interiores se obtienen de Ubicaciones; el CIIU se carga aparte
 // para que un catálogo lento no bloquee el resto del formulario.
 export type CatalogosTercerosParametros = Omit<
   CatalogosPersonaJuridica,
-  "tipoVia" | "tipoInterior" | "actividadEconomicaCiiu"
+  "tipoVia" | "tipoInterior" | "actividadEconomicaCiiu" | "tipoDocumento"
 >;
 
 interface OpcionesParametro {
@@ -222,20 +229,20 @@ export class RegistroPersonaJuridicaCatalogosService {
 
     return forkJoin({
       procedencia: complementaria("PROCEDENCIA"),
-      tipoOrganizacion: complementaria("TIPO_ORG"),
-      tamanoEmpresa: complementaria("TAMAÑO_EMPRESA"),
-      tipoCapital: complementaria("TIPO_CAPITAL"),
+      tipoOrganizacion: complementaria("TIPO_ORG").pipe(catchError(() => of([]))),
+      tipoConformacionLegal: parametro("TIPO_CONFORMACION"),
+      tamanoEmpresa: complementaria("TAMAÑO_EMPRESA").pipe(catchError(() => of([]))),
+      tipoCapital: complementaria("TIPO_CAPITAL").pipe(catchError(() => of([]))),
       cargo: complementaria("Grupo_5"),
-      camaraComercio: parametro("CAM_COM"),
+      camaraComercio: parametro("CAM_COM").pipe(catchError(() => of([]))),
       entidadesBancarias: parametro("EB"),
       tiposCuentaBancaria: parametro("TCB"),
+      regimenContributivo: parametro("REG_CONT"),
+      tipoConformacion: this.opcionesConformacionCuenta(),
+      canalesContacto: parametro("MED_COMUNICACION"),
       // Catálogos que usa el formulario y que no figuran en PERSONA_JURIDICA_CONSUMO.md.
-      responsabilidadFiscal: parametro("RESP_FIS"),
-      tipoDocumento: parametro("TIP_DOC", {
-        codigoArea: "IT",
-        exigirCodigo: true,
-      }),
-      tipoDeclaracion: parametro("TIP_DEC", { codigoArea: "IT" }),
+      responsabilidadFiscal: parametro("RESP_FIS").pipe(catchError(() => of([]))),
+      tipoDeclaracion: parametro("TIP_DEC", { codigoArea: "IT" }).pipe(catchError(() => of([]))),
     });
   }
 
@@ -246,6 +253,14 @@ export class RegistroPersonaJuridicaCatalogosService {
    * de respuesta bloquee los demás catálogos y permite mostrar el paso 4 en
    * cuanto esté listo.
    */
+  private opcionesConformacionCuenta(): Observable<OpcionCatalogo[]> {
+    return of(TIPOS_CONFORMACION_CUENTA.map((opcion) => ({
+      id: opcion.id,
+      nombre: opcion.nombre,
+      codigo: opcion.codigo,
+    })));
+  }
+
   obtenerCatalogoCiiu(): Observable<OpcionCatalogo[]> {
     const memo = new Map<string, Observable<RegistroCatalogo[]>>();
     const memorizar = (
@@ -715,9 +730,7 @@ export class RegistroPersonaJuridicaCatalogosService {
             }
           : {}),
       }));
-    return opciones.every((opcion) => typeof opcion.numeroOrden === "number")
-      ? opciones.sort((a, b) => Number(a.numeroOrden) - Number(b.numeroOrden))
-      : opciones;
+    return ordenarOpcionesAlfabeticamente(opciones);
   }
 
   private nombreRequerido(nombre: string | undefined): string {

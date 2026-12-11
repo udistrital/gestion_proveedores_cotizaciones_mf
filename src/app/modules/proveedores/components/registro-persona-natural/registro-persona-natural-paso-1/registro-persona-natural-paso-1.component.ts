@@ -4,6 +4,7 @@ import {
   CatalogosPersonaNaturalPaso1,
   OpcionNatural,
 } from "../registro-persona-natural-catalogos.service";
+import { ContactoMid } from "../../../services/gestion-personas-mid.models";
 import {
   ClaveGeografiaNatural,
   EstadoCatalogoNatural,
@@ -17,12 +18,14 @@ import {
   standalone: false,
 })
 export class RegistroPersonaNaturalPaso1Component {
+  readonly fechaMaxima = new Date();
   @Input({ required: true }) identificacionForm!: FormGroup;
   @Input({ required: true }) caracterizacionForm!: FormGroup;
   @Input({ required: true }) experienciaForm!: FormGroup;
   @Input({ required: true }) tributarioForm!: FormGroup;
   @Input({ required: true }) residenciaForm!: FormGroup;
   @Input({ required: true }) contactoForm!: FormGroup;
+  @Input() contactosMid: ContactoMid[] = [];
   @Input() catalogos: CatalogosPersonaNaturalPaso1 | null = null;
   @Input() estadoCatalogos: EstadoCatalogoNatural = { cargando: false, error: null };
   @Input() geografia!: Record<ClaveGeografiaNatural, EstadoListaNatural>;
@@ -39,6 +42,53 @@ export class RegistroPersonaNaturalPaso1Component {
 
   opciones(clave: keyof CatalogosPersonaNaturalPaso1): OpcionNatural[] {
     return this.catalogos?.[clave] ?? this.sinOpciones;
+  }
+
+  /**
+   * Tipos de documento válidos para una persona natural proveedora.
+   * Se excluyen NIT, DIEPJ, CODE, INT, CD, CRSI, RC y TI.
+   */
+  get opcionesTipoDocumento(): OpcionNatural[] {
+    const permitidos = new Set([
+      "CC",
+      "CE",
+      "TE",
+      "PAS",
+      "DIE",
+      "IEDD",
+      "SIED",
+    ]);
+    return this.opciones("tiposDocumento").filter((opcion) =>
+      permitidos.has((opcion.codigo ?? "").trim().toUpperCase()),
+    );
+  }
+
+  /** Opciones de grupo étnico sin los códigos auxiliares DOC_*. */
+  get opcionesGrupoEtnico(): OpcionNatural[] {
+    return this.opciones("grupoEtnico").filter(
+      (opcion) => !(opcion.codigo ?? "").trim().toUpperCase().startsWith("DOC_"),
+    );
+  }
+
+  /** Opciones de discapacidad sin los códigos auxiliares DOC_*. */
+  get opcionesDiscapacidad(): OpcionNatural[] {
+    return this.opciones("discapacidad").filter(
+      (opcion) => !(opcion.codigo ?? "").trim().toUpperCase().startsWith("DOC_"),
+    );
+  }
+
+  /** true cuando el país de residencia seleccionado es Colombia. */
+  get esResidenciaColombia(): boolean {
+    const id = this.residenciaForm.get("paisResidencia")?.value;
+    const pais = this.opciones("paises").find(
+      (opcion) => opcion.id === Number(id),
+    );
+    return !!pais
+      && pais.nombre
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .trim()
+        .toLowerCase() === "colombia";
   }
 
   /** true cuando el control es obligatorio, está vacío y fue tocado. */
