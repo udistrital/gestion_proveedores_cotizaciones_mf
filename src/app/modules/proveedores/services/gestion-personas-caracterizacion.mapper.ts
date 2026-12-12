@@ -25,6 +25,7 @@ export interface CatalogosCaracterizacionNatural {
   genero: OpcionCaracterizacion[];
   perfilRolPrincipal: OpcionCaracterizacion[];
   grupoEtnico: OpcionCaracterizacion[];
+  rangoEdad?: OpcionCaracterizacion[];
   seReconoceComo: OpcionCaracterizacion[];
   orientacionSexual: OpcionCaracterizacion[];
   estadoCivil: OpcionCaracterizacion[];
@@ -249,6 +250,22 @@ function infoOpcion(
     };
   }
   return { InfoComplementariaId: opcion.id };
+}
+
+function infoOpcionConDato(
+  catalogo: OpcionCaracterizacion[],
+  grupo: string,
+  valor: unknown,
+  campo: string,
+): InfoComplementariaTerceroMidInput | undefined {
+  if (valor === undefined || valor === null || valor === "") {
+    return undefined;
+  }
+  const opcion = opcionPorId(catalogo, valor, campo);
+  if (!opcion.codigo) {
+    throw new Error(`El catálogo no contiene el código de la opción para ${campo}.`);
+  }
+  return infoCodigo(opcion.codigo, grupo, opcion.id);
 }
 
 function infoBooleano(
@@ -819,6 +836,7 @@ function infoNaturalPaso1(
   const contacto = subregistro(formulario, "contacto");
   const residencia = subregistro(formulario, "residencia");
   const info: InfoComplementariaTerceroMidInput[] = [];
+  agregarInfo(info, infoOpcionConDato(catalogos.rangoEdad ?? [], "RANGO_EDAD", identificacion["rangoEdad"], "identificacion.rangoEdad"));
   agregarInfo(info, infoOpcion(catalogos.genero, "Grupo_6", identificacion["genero"], "identificacion.genero"));
   agregarInfo(info, infoOpcion(catalogos.estadoCivil, "Grupo_2", caracterizacion["estadoCivil"], "caracterizacion.estadoCivil"));
   agregarInfo(info, infoOpcion(catalogos.grupoEtnico, "Grupo_3", caracterizacion["grupoEtnico"], "caracterizacion.grupoEtnico"));
@@ -826,6 +844,8 @@ function infoNaturalPaso1(
   agregarInfo(info, infoOpcion(catalogos.orientacionSexual, "ORIENTACION_SEXUAL", caracterizacion["orientacionSexual"], "caracterizacion.orientacionSexual"));
   agregarInfo(info, infoOpcion(catalogos.discapacidad, "Grupo_1", caracterizacion["discapacidad"], "caracterizacion.discapacidad"));
   agregarInfo(info, infoBooleano("MIGRANTE", "Grupo_9", booleanoOpcional(caracterizacion, "esMigrante")));
+  agregarInfo(info, infoBooleano("REINCORPORADO", "Grupo_9", booleanoOpcional(caracterizacion, "esReincorporado")));
+  agregarInfo(info, infoBooleano("PRIMERA_VINCULACIÓN", "Grupo_9", booleanoOpcional(caracterizacion, "esPrimeraVinculacion")));
   agregarInfo(info, infoBooleano("VICTIMA_CONFLICTO", "Grupo_9", booleanoOpcional(caracterizacion, "victimaConflictoArmado")));
   agregarInfo(info, infoBooleano("HIJOS", "Grupo_9", booleanoOpcional(caracterizacion, "tieneHijos")));
   const numeroHijos = enteroOpcional(
@@ -1434,6 +1454,10 @@ export function aplicarConsultaCaracterizacionNatural(
   if (genero !== undefined) {
     identificacion["genero"] = genero;
   }
+  const rangoEdad = opcionRespuesta(catalogos.rangoEdad ?? [], infoOpcionPorGrupo(datos, "RANGO_EDAD"));
+  if (rangoEdad !== undefined) {
+    identificacion["rangoEdad"] = rangoEdad;
+  }
   const estadoCivil = opcionRespuesta(catalogos.estadoCivil, infoOpcionPorGrupo(datos, "Grupo_2"));
   if (estadoCivil !== undefined) {
     caracterizacion["estadoCivil"] = estadoCivil;
@@ -1456,6 +1480,8 @@ export function aplicarConsultaCaracterizacionNatural(
   }
   const booleanos: Array<[string, string]> = [
     ["esMigrante", "MIGRANTE"],
+    ["esReincorporado", "REINCORPORADO"],
+    ["esPrimeraVinculacion", "PRIMERA_VINCULACIÓN"],
     ["victimaConflictoArmado", "VICTIMA_CONFLICTO"],
     ["tieneHijos", "HIJOS"],
     ["esCabezaFamilia", "CABEZA_FAMILIA"],

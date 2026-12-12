@@ -472,6 +472,7 @@ export class RegistroPersonaNaturalComponent implements OnInit {
           ciudadExpedicion: [""],
 
           fechaNacimiento: ["", validarFechaNoFutura],
+          rangoEdad: ["", Validators.required],
           genero: ["", Validators.required],
           paisNacimiento: ["", Validators.required],
 
@@ -512,6 +513,8 @@ export class RegistroPersonaNaturalComponent implements OnInit {
 
         estadoCivil: ["", Validators.required],
         discapacidad: ["", Validators.required],
+        esReincorporado: this.fb.control<boolean | null>(null, Validators.required),
+        esPrimeraVinculacion: this.fb.control<boolean | null>(null, Validators.required),
 
         dependienteHijoMejorEdad: this.fb.control(false),
         dependienteHijoMenos23Estudiando: this.fb.control(false),
@@ -913,6 +916,7 @@ export class RegistroPersonaNaturalComponent implements OnInit {
     const paso2 = this.catalogosPaso2;
     return {
       paises: paso1?.paises ?? [],
+      rangoEdad: paso1?.rangoEdad ?? [],
       genero: paso1?.genero ?? [],
       perfilRolPrincipal: paso1?.perfilRolPrincipal ?? [],
       grupoEtnico: paso1?.grupoEtnico ?? [],
@@ -1581,6 +1585,7 @@ export class RegistroPersonaNaturalComponent implements OnInit {
   private catalogosPaso1Vacios(): CatalogosPersonaNaturalPaso1 {
     return {
       tiposDocumento: [], paises: [], genero: [], perfilRolPrincipal: [],
+      rangoEdad: [],
       grupoEtnico: [], seReconoceComo: [], orientacionSexual: [],
       estadoCivil: [], discapacidad: [],
       tiposVia: [], tiposInterior: [], canalesContacto: [],

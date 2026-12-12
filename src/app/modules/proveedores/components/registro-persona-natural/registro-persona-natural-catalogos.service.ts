@@ -45,6 +45,7 @@ export const CAMPOS_COMPLEMENTARIOS_PERSONA_NATURAL = {
 export interface CatalogosPersonaNaturalPaso1 {
   tiposDocumento: OpcionNatural[];
   paises: OpcionNatural[];
+  rangoEdad: OpcionNatural[];
   genero: OpcionNatural[];
   perfilRolPrincipal: OpcionNatural[];
   grupoEtnico: OpcionNatural[];
@@ -92,6 +93,7 @@ export class RegistroPersonaNaturalCatalogosService {
   obtenerCatalogosTercerosPaso1(): Observable<CatalogosTercerosPaso1> {
     return forkJoin({
       tiposDocumento: this.obtenerTiposDocumento(),
+      rangoEdad: this.complementaria('RANGO_EDAD'),
       genero: this.complementaria('Grupo_6'),
       perfilRolPrincipal: this.complementaria('Grupo_5'),
       grupoEtnico: this.complementaria('Grupo_3'),
