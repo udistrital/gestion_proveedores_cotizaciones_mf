@@ -309,6 +309,23 @@
         ></campo-fecha>
 
         <div class="campo">
+          <label class="campo__etiqueta" for="rangoEdad">
+            <span>Rango de edad <b aria-hidden="true">*</b></span>
+          </label>
+          <mat-form-field appearance="outline">
+            <mat-select id="rangoEdad" formControlName="rangoEdad" placeholder="Seleccione...">
+              <mat-option value="">Seleccione...</mat-option>
+              @for (opcion of opciones("rangoEdad"); track opcion.id) {
+                <mat-option [value]="opcion.id">{{ opcion.nombre }}</mat-option>
+              }
+            </mat-select>
+            @if (errorRequerido(identificacionForm, "rangoEdad")) {
+              <mat-error>Este campo es obligatorio.</mat-error>
+            }
+          </mat-form-field>
+        </div>
+
+        <div class="campo">
           <label class="campo__etiqueta" for="genero">
             <span>Género <b aria-hidden="true">*</b></span>
           </label>
@@ -615,6 +632,48 @@
               }
             </mat-select>
             @if (errorRequerido(caracterizacionForm, "discapacidad")) {
+              <mat-error>Este campo es obligatorio.</mat-error>
+            }
+          </mat-form-field>
+        </div>
+
+        <div class="campo">
+          <label class="campo__etiqueta" for="esReincorporado">
+            <span>¿Es reincorporado? <b aria-hidden="true">*</b></span>
+          </label>
+          <mat-form-field appearance="outline">
+            <mat-select
+              id="esReincorporado"
+              formControlName="esReincorporado"
+              placeholder="Seleccione..."
+            >
+              <mat-option [value]="null">Seleccione...</mat-option>
+              @for (opcion of opcionesSiNo; track opcion.id) {
+                <mat-option [value]="opcion.id">{{ opcion.nombre }}</mat-option>
+              }
+            </mat-select>
+            @if (errorRequerido(caracterizacionForm, "esReincorporado")) {
+              <mat-error>Este campo es obligatorio.</mat-error>
+            }
+          </mat-form-field>
+        </div>
+
+        <div class="campo">
+          <label class="campo__etiqueta" for="esPrimeraVinculacion">
+            <span>¿Es su primera vinculación laboral y/o contractual? <b aria-hidden="true">*</b></span>
+          </label>
+          <mat-form-field appearance="outline">
+            <mat-select
+              id="esPrimeraVinculacion"
+              formControlName="esPrimeraVinculacion"
+              placeholder="Seleccione..."
+            >
+              <mat-option [value]="null">Seleccione...</mat-option>
+              @for (opcion of opcionesSiNo; track opcion.id) {
+                <mat-option [value]="opcion.id">{{ opcion.nombre }}</mat-option>
+              }
+            </mat-select>
+            @if (errorRequerido(caracterizacionForm, "esPrimeraVinculacion")) {
               <mat-error>Este campo es obligatorio.</mat-error>
             }
           </mat-form-field>
