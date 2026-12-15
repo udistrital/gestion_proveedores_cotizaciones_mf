@@ -1,0 +1,330 @@
+<div
+  class="formulario-material paso-3"
+  [formGroup]="formulario"
+  (input)="emitirCambio()"
+  (change)="emitirCambio()"
+>
+  <banner-paso
+    icono="folder_supervised"
+    titulo="Paso 3: Soportes Documentales, Existencia Legal, RUES y RUP"
+    [etiquetas]="['Ley 1150 de 2007', 'Decreto 1082 de 2015']"
+    descripcion="Cargue los soportes en formato PDF (máximo 5 MB por archivo). El RUT debe corresponder al año fiscal corriente y el RUP, cuando aplique, debe estar vigente y firmado digitalmente."
+  ></banner-paso>
+
+  <p class="nota" role="note">
+    <mat-icon aria-hidden="true">info</mat-icon>
+    Los documentos se cargan al gestor documental al seleccionarlos. Si recargas
+    la página, deberás cargarlos de nuevo.
+  </p>
+
+  <!-- ───────────────── 1. RUT ───────────────── -->
+  <plantilla-tarjeta-contenedora
+    icon="badge"
+    title="1. Registro Único Tributario (RUT)"
+    description="Expedido por la DIAN con fecha de generación del año fiscal corriente."
+  >
+    @if (!nombreRut) {
+      <div class="documento documento--vacio">
+        <div class="documento__icono" aria-hidden="true">
+          <mat-icon>picture_as_pdf</mat-icon>
+        </div>
+        <div class="documento__textos">
+          <strong>Adjuntar Registro Único Tributario (RUT)</strong>
+          <span>Seleccione el PDF expedido por la DIAN.</span>
+        </div>
+        <button
+          mat-flat-button
+          type="button"
+          class="documento__boton documento__boton--principal"
+          (click)="archivoRutVacio.click()"
+        >
+          <mat-icon aria-hidden="true">upload_file</mat-icon>
+          Cargar RUT
+        </button>
+        <input
+          #archivoRutVacio
+          type="file"
+          accept="application/pdf"
+          hidden
+          (change)="onRutSeleccionado($event)"
+        />
+      </div>
+    } @else {
+      <div class="documento">
+        <div class="documento__icono" aria-hidden="true">
+          <mat-icon>picture_as_pdf</mat-icon>
+        </div>
+        <div class="documento__textos">
+          <strong>{{ nombreRut }}</strong>
+          <span>
+            {{ tamanoRut ? tamanoRut + " • " : "" }}
+            @if (estaSubiendo("rutArchivo")) {
+              Cargando al gestor documental…
+            } @else if (tieneError("rutArchivo")) {
+              No se pudo cargar al gestor documental.
+            } @else {
+              PDF cargado correctamente
+            }
+          </span>
+        </div>
+        <div class="documento__acciones">
+          <button
+            class="boton-recto"
+            type="button"
+            [disabled]="estaSubiendo('rutArchivo')"
+            (click)="visualizarRut()"
+          >
+            <mat-icon aria-hidden="true">visibility</mat-icon>
+            Visualizar PDF
+          </button>
+          <button
+            class="boton-recto"
+            type="button"
+            [disabled]="estaSubiendo('rutArchivo')"
+            (click)="descargarRut()"
+          >
+            <mat-icon aria-hidden="true">download</mat-icon>
+            Descargar copia
+          </button>
+          <button
+            type="button"
+            class="documento__boton boton-recto"
+            [disabled]="estaSubiendo('rutArchivo')"
+            (click)="archivoRutReemplazo.click()"
+          >
+            <mat-icon aria-hidden="true">cached</mat-icon>
+            Reemplazar
+          </button>
+          <button
+            class="boton-recto"
+            type="button"
+            [disabled]="estaSubiendo('rutArchivo')"
+            (click)="quitarArchivo('rutArchivo')"
+          >
+            <mat-icon aria-hidden="true">delete_outline</mat-icon>
+            Quitar
+          </button>
+          <input
+            #archivoRutReemplazo
+            type="file"
+            accept="application/pdf"
+            hidden
+            (change)="onRutSeleccionado($event)"
+          />
+        </div>
+      </div>
+
+      @if (estaSubiendo("rutArchivo")) {
+        <p class="documento__estado" role="status" aria-live="polite">
+          <mat-progress-spinner
+            mode="indeterminate"
+            diameter="16"
+            aria-label="Subiendo documento"
+          ></mat-progress-spinner>
+          Subiendo el RUT al gestor documental…
+        </p>
+      } @else if (tieneError("rutArchivo")) {
+        <div class="documento__fallo" role="alert">
+          <mat-icon aria-hidden="true">error_outline</mat-icon>
+          <span>{{ errorDocumento("rutArchivo") }}</span>
+          <div class="documento__fallo-acciones">
+            <button
+              class="boton-recto"
+              type="button"
+              (click)="reintentar('rutArchivo')"
+            >
+              <mat-icon aria-hidden="true">refresh</mat-icon>
+              Reintentar
+            </button>
+            <button
+              class="boton-recto"
+              type="button"
+              (click)="quitarArchivo('rutArchivo')"
+            >
+              <mat-icon aria-hidden="true">delete_outline</mat-icon>
+              Quitar
+            </button>
+          </div>
+        </div>
+      }
+    }
+
+    @if (errorRut) {
+      <p class="documento__error" role="alert">
+        <mat-icon aria-hidden="true">error</mat-icon>
+        {{ errorRut }}
+      </p>
+    } @else if (faltaRut) {
+      <p class="documento__error" role="alert">
+        <mat-icon aria-hidden="true">error</mat-icon>
+        Adjunte el RUT para continuar.
+      </p>
+    }
+  </plantilla-tarjeta-contenedora>
+
+  <!-- ───────────────── 2. RUP ───────────────── -->
+  <plantilla-tarjeta-contenedora
+    icon="workspace_premium"
+    title="2. Registro Único de Proponentes (RUP) o Registro de Entidades Sin Ánimo de Lucro (ESAL)"
+    description="Para personas naturales con establecimiento o personas jurídicas requeridas por contratación pública."
+  >
+    <div class="rup-toggle" [class.rup-toggle--activo]="tieneRup">
+      <div class="rup-toggle__textos">
+        <span class="rup-toggle__etiqueta">¿Aplica RUP?</span>
+        <strong
+          class="rup-toggle__estado"
+          [class.rup-toggle__estado--activo]="tieneRup"
+        >
+          <mat-icon aria-hidden="true">
+            {{ tieneRup ? "verified" : "remove_circle_outline" }}
+          </mat-icon>
+          {{ tieneRup ? "Aplica RUP (Cámara de Comercio)" : "No aplica RUP" }}
+        </strong>
+        <span class="rup-toggle__ayuda">
+          Actívelo si la entidad debe acreditar el Registro Único de Proponentes.
+        </span>
+      </div>
+      <mat-slide-toggle
+        formControlName="tieneRup"
+        (change)="alCambiarRup($event.checked)"
+        aria-label="¿Aplica RUP?"
+      ></mat-slide-toggle>
+    </div>
+
+    @if (tieneRup) {
+      @if (!nombreRup) {
+        <div class="documento documento--vacio">
+          <div class="documento__icono" aria-hidden="true">
+            <mat-icon>business_center</mat-icon>
+          </div>
+          <div class="documento__textos">
+            <strong>Adjuntar certificado RUP</strong>
+            <span>Certificado expedido por la Cámara de Comercio.</span>
+          </div>
+          <button
+            mat-flat-button
+            type="button"
+            class="documento__boton documento__boton--principal"
+            (click)="archivoRupVacio.click()"
+          >
+            <mat-icon aria-hidden="true">upload_file</mat-icon>
+            Cargar certificado
+          </button>
+          <input
+            #archivoRupVacio
+            type="file"
+            accept="application/pdf"
+            hidden
+            (change)="onRupSeleccionado($event)"
+          />
+        </div>
+      } @else {
+        <div class="documento">
+          <div class="documento__icono" aria-hidden="true">
+            <mat-icon>business_center</mat-icon>
+          </div>
+          <div class="documento__textos">
+            <strong>{{ nombreRup }}</strong>
+            <span>
+              {{ tamanoRup ? tamanoRup + " • " : "" }}
+              @if (estaSubiendo("rupArchivo")) {
+                Cargando al gestor documental…
+              } @else if (tieneError("rupArchivo")) {
+                No se pudo cargar al gestor documental.
+              } @else {
+                Firmado digitalmente • Cámara de Comercio
+              }
+            </span>
+          </div>
+          <div class="documento__acciones">
+            <button
+              class="boton-recto"
+              type="button"
+              [disabled]="estaSubiendo('rupArchivo')"
+              (click)="visualizarRup()"
+            >
+              <mat-icon aria-hidden="true">visibility</mat-icon>
+              Previsualizar
+            </button>
+            <button
+              type="button"
+              class="documento__boton boton-recto"
+              [disabled]="estaSubiendo('rupArchivo')"
+              (click)="archivoRupReemplazo.click()"
+            >
+              <mat-icon aria-hidden="true">sync</mat-icon>
+              Reemplazar
+            </button>
+            <button
+              class="boton-recto"
+              type="button"
+              [disabled]="estaSubiendo('rupArchivo')"
+              (click)="quitarArchivo('rupArchivo')"
+            >
+              <mat-icon aria-hidden="true">delete_outline</mat-icon>
+              Quitar
+            </button>
+            <input
+              #archivoRupReemplazo
+              type="file"
+              accept="application/pdf"
+              hidden
+              (change)="onRupSeleccionado($event)"
+            />
+          </div>
+        </div>
+
+        @if (estaSubiendo("rupArchivo")) {
+          <p class="documento__estado" role="status" aria-live="polite">
+            <mat-progress-spinner
+              mode="indeterminate"
+              diameter="16"
+              aria-label="Subiendo documento"
+            ></mat-progress-spinner>
+            Subiendo el certificado RUP al gestor documental…
+          </p>
+        } @else if (tieneError("rupArchivo")) {
+          <div class="documento__fallo" role="alert">
+            <mat-icon aria-hidden="true">error_outline</mat-icon>
+            <span>{{ errorDocumento("rupArchivo") }}</span>
+            <div class="documento__fallo-acciones">
+              <button
+                class="boton-recto"
+                type="button"
+                (click)="reintentar('rupArchivo')"
+              >
+                <mat-icon aria-hidden="true">refresh</mat-icon>
+                Reintentar
+              </button>
+              <button
+                class="boton-recto"
+                type="button"
+                (click)="quitarArchivo('rupArchivo')"
+              >
+                <mat-icon aria-hidden="true">delete_outline</mat-icon>
+                Quitar
+              </button>
+            </div>
+          </div>
+        }
+      }
+
+      @if (errorRup) {
+        <p class="documento__error" role="alert">
+          <mat-icon aria-hidden="true">error</mat-icon>
+          {{ errorRup }}
+        </p>
+      } @else if (faltaRup) {
+        <p class="documento__error" role="alert">
+          <mat-icon aria-hidden="true">error</mat-icon>
+          Adjunte el certificado RUP para continuar.
+        </p>
+      }
+    } @else {
+      <p class="nota" role="note">
+        <mat-icon aria-hidden="true">info</mat-icon>
+        Active “¿Aplica RUP?” para cargar el certificado de la Cámara de Comercio.
+      </p>
+    }
+  </plantilla-tarjeta-contenedora>
+</div>

@@ -1,0 +1,262 @@
+<div class="formulario-material paso-4" [formGroup]="actividadDeclaracionForm">
+  <banner-paso
+    icono="assignment_turned_in"
+    titulo="Paso 4: Clasificación Contractual, Declaraciones Juramentadas y Radicación Final"
+    descripcion="Revise la concordancia de sus actividades económicas autorizadas frente al catálogo institucional de compras y diligencie las declaraciones normativas obligatorias para radicar el expediente ante el Banco Institucional de Proveedores."
+  ></banner-paso>
+
+  <!-- 01. ACTIVIDAD ECONÓMICA -->
+  <plantilla-tarjeta-contenedora
+    icon="category"
+    title="Actividad Económica"
+    description="Clasificación de las actividades económicas de la Persona Natural."
+  >
+    <div class="ciiu">
+      <header class="ciiu__cabecera">
+        <h3>01. Clasificación de Actividades Económicas (CIIU)</h3>
+        <p>
+          Seleccione una o varias actividades del catálogo institucional. La
+          primera se marca como principal y puede cambiarla con el botón de
+          selección de cada tarjeta.
+        </p>
+      </header>
+
+      @if (cargandoCiiu) {
+        <div class="ciiu__estado" aria-live="polite">
+          <mat-progress-spinner
+            diameter="22"
+            mode="indeterminate"
+          ></mat-progress-spinner>
+          <span>Cargando catálogo CIIU...</span>
+        </div>
+      } @else if (errorCiiu) {
+        <div class="ciiu__estado ciiu__estado--error" role="alert">
+          <mat-icon aria-hidden="true">error</mat-icon>
+          <span>{{ errorCiiu }}</span>
+          <button mat-stroked-button type="button" (click)="reintentar()">
+            Reintentar
+          </button>
+        </div>
+      } @else {
+        <div class="ciiu__agregar">
+          <div class="campo">
+            <label class="campo__etiqueta" for="ciiuDisponible">
+              <span>Actividad económica CIIU <b aria-hidden="true">*</b></span>
+            </label>
+            <app-search-selection
+              id="ciiuDisponible"
+              [formControl]="actividadCiiuDisponibleId"
+              [items]="opcionesCiiuDisponibles"
+              labelKey="etiqueta"
+              valueKey="id"
+              placeholder="Buscar por código o nombre..."
+              ariaLabel="Buscar actividad económica CIIU"
+              noOptionsErrorMessage="No hay actividades disponibles"
+            ></app-search-selection>
+          </div>
+
+          <button
+            mat-stroked-button
+            type="button"
+            class="ciiu__agregar-boton boton-primario"
+            [disabled]="actividadCiiuDisponibleId.value === null"
+            (click)="agregarActividadCiiu()"
+          >
+            <mat-icon aria-hidden="true">add</mat-icon>
+            Agregar actividad
+          </button>
+        </div>
+
+        @if (catalogoCiiu.length === 0) {
+          <p class="ciiu__vacio">No hay actividades CIIU disponibles.</p>
+        } @else if (opcionesCiiuDisponibles.length === 0) {
+          <p class="ciiu__vacio">
+            Todas las actividades del catálogo ya están seleccionadas.
+          </p>
+        }
+      }
+
+      @if (hayActividadesNoDisponibles) {
+        <p class="campo__fallo" role="alert">
+          <mat-icon aria-hidden="true">warning</mat-icon>
+          Hay actividades seleccionadas que ya no existen en el catálogo.
+          Retírelas para continuar.
+        </p>
+      }
+
+      <div class="ciiu__lista">
+        <div class="ciiu__lista-cabecera">
+          <h4>Actividades seleccionadas</h4>
+          <span>{{ actividadesCiiuSeleccionadas.length }} seleccionada(s)</span>
+        </div>
+
+        @if (actividadesCiiuSeleccionadas.length === 0) {
+          <p class="ciiu__vacio">Aún no ha agregado actividades económicas.</p>
+        } @else {
+          <mat-radio-group
+            formControlName="actividadCiiuPrincipalId"
+            class="ciiu__grid"
+            aria-label="Actividad económica principal"
+          >
+            @for (
+              actividad of actividadesCiiuSeleccionadas;
+              track actividad.id
+            ) {
+              <article
+                class="ciiu__card"
+                [class.ciiu__card--principal]="esPrincipal(actividad.id)"
+              >
+                <div class="ciiu__card-cabecera">
+                  <div
+                    class="ciiu__principal pregunta-card__opciones"
+                    [class.ciiu__principal--activo]="esPrincipal(actividad.id)"
+                    (click)="seleccionarPrincipal(actividad.id)"
+                  >
+                    <mat-radio-button
+                      [value]="actividad.id"
+                      [attr.aria-label]="
+                        'Marcar CIIU ' + actividad.codigo +
+                        ' como actividad principal'
+                      "
+                    >
+                      Principal
+                    </mat-radio-button>
+                  </div>
+
+                  <button
+                    mat-stroked-button
+                    type="button"
+                    class="ciiu__retirar"
+                    [attr.aria-label]="
+                      'Retirar actividad CIIU ' + actividad.codigo
+                    "
+                    (click)="quitarActividadCiiu(actividad.id)"
+                  >
+                    <mat-icon aria-hidden="true">delete</mat-icon>
+                    Retirar
+                  </button>
+                </div>
+
+                <span
+                  class="ciiu__badge"
+                  [class.ciiu__badge--principal]="esPrincipal(actividad.id)"
+                >
+                  {{ esPrincipal(actividad.id) ? "Principal" : "Secundaria" }}
+                </span>
+
+                <div class="ciiu__detalle">
+                  <h4>CIIU {{ actividad.codigo }}</h4>
+                  <p>{{ actividad.descripcion || actividad.nombre }}</p>
+                </div>
+              </article>
+            }
+          </mat-radio-group>
+
+          @if (mostrarErrorPrincipal) {
+            <p class="campo__fallo" role="alert">
+              <mat-icon aria-hidden="true">error</mat-icon>
+              Seleccione cuál de las actividades agregadas es la principal.
+            </p>
+          }
+        }
+
+        @if (mostrarErrorActividades) {
+          <p class="campo__fallo" role="alert">
+            <mat-icon aria-hidden="true">error</mat-icon>
+            Debe agregar al menos una actividad económica.
+          </p>
+        }
+      </div>
+
+      <p class="ciiu__anuncio" role="status" aria-live="polite">
+        {{ anuncioCiiu }}
+      </p>
+    </div>
+  </plantilla-tarjeta-contenedora>
+
+  <!-- 02. PORTAFOLIO -->
+  <plantilla-tarjeta-contenedora
+    icon="description"
+    title="Portafolio y Capacidad de Entrega"
+    description="Descripción de capacidades y servicios ofrecidos."
+  >
+    <div class="portafolio">
+      <header class="portafolio__cabecera">
+        <h3>02. Descripción Especializada del Portafolio y Capacidad de Entrega</h3>
+        <p>
+          Resuma las capacidades operativas, titulaciones y alcance de soporte
+          técnico a poner a disposición de la Universidad.
+        </p>
+      </header>
+
+      <p class="campo__etiqueta" id="portafolio-etiqueta">
+        Descripción del portafolio
+      </p>
+
+      <editor-enriquecido
+        formControlName="portafolioCapacidadEntrega"
+        idEtiqueta="portafolio-etiqueta"
+        pista="Describa el objeto de su ejercicio y valor técnico ofertado..."
+        [maxCaracteres]="2000"
+        [rows]="6"
+        nota="Describa capacidades, experiencia, servicios y alcance de entrega."
+      ></editor-enriquecido>
+
+      @if (
+        actividadDeclaracionForm.get("portafolioCapacidadEntrega")?.hasError("maxlength")
+      ) {
+        <p class="campo__fallo" role="alert">
+          <mat-icon aria-hidden="true">error</mat-icon>
+          La descripción no puede superar los 2.000 caracteres.
+        </p>
+      }
+    </div>
+  </plantilla-tarjeta-contenedora>
+
+  <!-- 03. TÉRMINOS Y CONSENTIMIENTO -->
+  <plantilla-tarjeta-contenedora
+    icon="policy"
+    title="Consentimiento de Tratamiento de Datos Personales"
+    description="Autorización expresa para el tratamiento de datos personales conforme a la Ley 1581 de 2012."
+  >
+    <div class="consentimiento">
+      <div class="consentimiento__icono" aria-hidden="true">
+        <mat-icon>verified_user</mat-icon>
+      </div>
+
+      <div class="consentimiento__textos">
+        <h3>Consentimiento de Tratamiento de Datos Personales</h3>
+        <p>
+          Autorizo a la Universidad Distrital Francisco José de Caldas a
+          custodiar, procesar y validar ante bases de datos del Estado la
+          información personal, societaria, tributaria y contractual
+          suministrada para fines exclusivos de registro y contratación estatal
+          institucional, conforme a la Ley 1581 de 2012.
+        </p>
+
+        <button class="consentimiento__politica" type="button">
+          <mat-icon aria-hidden="true">policy</mat-icon>
+          Consultar Política Institucional de Tratamiento de Datos Personales
+          (Habeas Data)
+        </button>
+      </div>
+
+      <mat-slide-toggle
+        class="consentimiento__toggle"
+        formControlName="consentimientoExpreso"
+      >
+        Autorización
+      </mat-slide-toggle>
+    </div>
+
+    @if (
+      actividadDeclaracionForm.get("consentimientoExpreso")?.touched &&
+      actividadDeclaracionForm.get("consentimientoExpreso")?.hasError("required")
+    ) {
+      <p class="campo__fallo" role="alert">
+        <mat-icon aria-hidden="true">error</mat-icon>
+        Debe autorizar el tratamiento de datos para radicar el registro.
+      </p>
+    }
+  </plantilla-tarjeta-contenedora>
+</div>

@@ -1,0 +1,53 @@
+@use "src/app/shared/styles/tokens" as t;
+
+:host {
+  display: block;
+  /* Alinea el aviso con el stepper y las tarjetas, que van inset 1.5rem. */
+  margin: 0 1.5rem;
+}
+
+@media (max-width: t.$bp-sm) {
+  :host {
+    margin: 0 0.75rem;
+  }
+}
+
+.estado-catalogos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-bottom: 1rem;
+  padding: 0.75rem 0.875rem;
+  border: 1px solid var(--agora-borde-tarjeta);
+  border-radius: var(--agora-radio-md);
+  background: var(--agora-surface);
+  color: var(--agora-text-muted);
+  font-size: t.$fuente-sm;
+  line-height: 1.45;
+}
+
+.estado-catalogos span {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.estado-catalogos mat-icon {
+  flex: 0 0 auto;
+  width: 1.125rem;
+  height: 1.125rem;
+  font-size: 1.125rem;
+}
+
+.estado-catalogos--error {
+  border-color: var(--agora-error);
+  background: var(--agora-error-surface);
+  color: var(--agora-error);
+  font-weight: 600;
+}
+
+.estado-catalogos--aviso {
+  border-color: var(--agora-warning-border);
+  background: var(--agora-warning-surface);
+  color: var(--agora-warning-text);
+}

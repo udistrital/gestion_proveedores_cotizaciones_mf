@@ -1,0 +1,297 @@
+<div class="formulario-material paso-2" [formGroup]="afiliacionesFinanzasForm">
+  <registro-persona-juridica-estado-catalogos
+    class="formulario-material"
+    [cargando]="estadoCatalogos.cargando"
+    [error]="estadoCatalogos.error"
+    (reintentar)="reintentarCatalogos.emit()"
+  ></registro-persona-juridica-estado-catalogos>
+
+  <banner-paso
+    icono="verified_user"
+    titulo="Paso 2: Afiliaciones al Sistema de Seguridad Social y Datos Financieros"
+    [etiquetas]="['Ley 100 de 1993', 'Decreto 780 / Normativa UD']"
+    descripcion="Ingrese su vinculación activa a EPS, Administradora de Fondos de Pensiones (AFP) y Caja de Compensación. Configure su cuenta bancaria de giro preferencial para los procesos de desembolso y tesorería de la Universidad Distrital Francisco José de Caldas."
+  ></banner-paso>
+
+  <!-- 1. ESTADO DE SEGURIDAD SOCIAL Y PENSIONES -->
+  <plantilla-tarjeta-contenedora
+    icon="health_and_safety"
+    title="1. Estado de Seguridad Social y Pensiones"
+    description="Conforme al Sistema Integral de Seguridad Social en Salud, Pensiones y Riesgos Laborales (Ley 100/93 y Decreto 780/16)."
+  >
+    <ng-container acciones>
+      <span class="chip chip--recto">Tipo Persona: Natural</span>
+      <span class="chip chip--recto">Campos obligatorios (*)</span>
+    </ng-container>
+
+    <div class="pregunta-card">
+      <div class="pregunta-card__info">
+        <div class="pregunta-card__icono" aria-hidden="true">
+          <mat-icon>elderly</mat-icon>
+        </div>
+
+        <div class="pregunta-card__textos">
+          <p id="pregunta-pensionado" class="pregunta-card__pregunta">
+            ¿Es usted actualmente pensionado(a) o goza de asignación de retiro?
+            <b aria-hidden="true">*</b>
+          </p>
+          <p class="pregunta-card__descripcion">
+            De conformidad con la reglamentación colombiana, las personas
+            pensionadas están exentas del aporte a pensión pero deben acreditar
+            EPS y ARL.
+          </p>
+        </div>
+      </div>
+
+      <mat-radio-group
+        formControlName="pensionadoAsignacionRetiro"
+        class="pregunta-card__opciones"
+        aria-labelledby="pregunta-pensionado"
+      >
+        @for (opcion of opcionesSiNo; track opcion.value) {
+          <mat-radio-button [value]="opcion.value">
+            {{ opcion.label }}
+          </mat-radio-button>
+        }
+      </mat-radio-group>
+
+      @if (mensajeError('pensionadoAsignacionRetiro'); as mensaje) {
+        <span class="campo__fallo" role="alert">
+          <mat-icon aria-hidden="true">error</mat-icon>
+          {{ mensaje }}
+        </span>
+      }
+    </div>
+
+    <div class="campo-grid campo-grid--three">
+      <div class="campo">
+        <label class="campo__etiqueta" for="eps">
+          <span>Entidad Promotora de Salud (EPS) <b aria-hidden="true">*</b></span>
+        </label>
+
+        <app-search-selection
+          id="eps"
+          formControlName="eps"
+          [items]="opcionesEps"
+          labelKey="nombre"
+          valueKey="id"
+          icon="health_and_safety"
+          placeholder="Seleccione una EPS"
+          ariaLabel="Entidad Promotora de Salud"
+          noSelectionErrorMessage="Seleccione una EPS."
+        ></app-search-selection>
+
+        <span class="campo__ayuda">
+          Entidad donde registra cotización activa en régimen contributivo.
+        </span>
+      </div>
+
+      <div class="campo">
+        <label class="campo__etiqueta" for="afp">
+          <span>Fondo de Pensiones (AFP) <b aria-hidden="true">*</b></span>
+        </label>
+
+        <app-search-selection
+          id="afp"
+          formControlName="afp"
+          [items]="opcionesAfp"
+          labelKey="nombre"
+          valueKey="id"
+          icon="savings"
+          placeholder="Seleccione una AFP"
+          ariaLabel="Fondo de Pensiones"
+          noSelectionErrorMessage="Seleccione una AFP."
+        ></app-search-selection>
+
+        <span class="campo__ayuda">
+          Administradora de fondos obligatorios de pensiones.
+        </span>
+      </div>
+
+      <div class="campo">
+        <label class="campo__etiqueta" for="ccf">
+          <span>Caja de Compensación Familiar (CCF)</span>
+        </label>
+
+        <app-search-selection
+          id="ccf"
+          formControlName="ccf"
+          [items]="opcionesCcf"
+          labelKey="nombre"
+          valueKey="id"
+          icon="family_restroom"
+          placeholder="Seleccione una Caja de Compensación"
+          ariaLabel="Caja de Compensación Familiar"
+        ></app-search-selection>
+
+        <span class="campo__ayuda">
+          Aporte facultativo o por vinculación directa corporativa.
+        </span>
+      </div>
+    </div>
+  </plantilla-tarjeta-contenedora>
+
+  <!-- 2. INFORMACIÓN FINANCIERA Y CUENTA BANCARIA DE GIRO -->
+  <plantilla-tarjeta-contenedora
+    icon="account_balance"
+    title="2. Información Financiera y Cuenta Bancaria de Giro"
+    description="Diligencie la cuenta bancaria de ahorros o corriente para trámite oportuno de desembolsos y pagos institucionales."
+  >
+    <div class="campo-grid campo-grid--four">
+      <div class="campo">
+        <label class="campo__etiqueta" for="entidadBancaria">
+          <span>Entidad Bancaria <b aria-hidden="true">*</b></span>
+        </label>
+
+        <app-search-selection
+          id="entidadBancaria"
+          formControlName="entidadBancaria"
+          [items]="opcionesEntidadesBancarias"
+          labelKey="nombre"
+          valueKey="id"
+          icon="domain"
+          placeholder="Seleccione una entidad bancaria"
+          ariaLabel="Entidad bancaria"
+          noSelectionErrorMessage="Seleccione una entidad bancaria."
+        ></app-search-selection>
+
+        @if (mensajeError('entidadBancaria'); as mensaje) {
+          <span class="campo__fallo" role="alert">{{ mensaje }}</span>
+        }
+      </div>
+
+      <div class="campo">
+        <label class="campo__etiqueta" for="tipoCuenta">
+          <span>Tipo de Cuenta <b aria-hidden="true">*</b></span>
+        </label>
+
+        <mat-form-field appearance="outline">
+          <mat-icon matPrefix aria-hidden="true">credit_card</mat-icon>
+          <mat-select
+            id="tipoCuenta"
+            formControlName="tipoCuenta"
+            placeholder="Seleccione un tipo de cuenta"
+          >
+            @for (opcion of opcionesTipoCuenta; track opcion.id) {
+              <mat-option [value]="opcion.id">{{ opcion.nombre }}</mat-option>
+            }
+          </mat-select>
+          @if (mensajeError("tipoCuenta"); as mensaje) {
+            <mat-error>{{ mensaje }}</mat-error>
+          }
+        </mat-form-field>
+      </div>
+
+      <div class="campo">
+        <label class="campo__etiqueta" for="numeroCuentaBancaria">
+          <span>Número de Cuenta Bancaria <b aria-hidden="true">*</b></span>
+        </label>
+
+        <mat-form-field appearance="outline">
+          <mat-icon matPrefix aria-hidden="true">lock</mat-icon>
+          <input
+            matInput
+            id="numeroCuentaBancaria"
+            type="text"
+            formControlName="numeroCuentaBancaria"
+            autocomplete="off"
+            placeholder="Ingrese el número de cuenta"
+          />
+          @if (mensajeError("numeroCuentaBancaria"); as mensaje) {
+            <mat-error>{{ mensaje }}</mat-error>
+          }
+          @if (mensajeError("numeroCuentaBancaria", "maxlength"); as mensaje) {
+            <mat-error>{{ mensaje }}</mat-error>
+          }
+          @if (mensajeError("numeroCuentaBancaria", "pattern"); as mensaje) {
+            <mat-error>{{ mensaje }}</mat-error>
+          }
+        </mat-form-field>
+      </div>
+
+      <div class="campo">
+        <label class="campo__etiqueta" for="capitalAutorizadoPatrimonio">
+          <span>Capital Autorizado (Opcional)</span>
+        </label>
+
+        <mat-form-field appearance="outline">
+          <span matPrefix class="prefijo-capital">
+            <mat-icon aria-hidden="true">monetization_on</mat-icon>
+            <span>$ COP</span>
+          </span>
+          <input
+            matInput
+            id="capitalAutorizadoPatrimonio"
+            type="text"
+            inputmode="decimal"
+            formControlName="capitalAutorizadoPatrimonio"
+            autocomplete="off"
+            placeholder="Ingrese el valor"
+          />
+          @if (mensajeError("capitalAutorizadoPatrimonio", "montoCapitalAutorizado"); as mensaje) {
+            <mat-error>{{ mensaje }}</mat-error>
+          }
+        </mat-form-field>
+      </div>
+    </div>
+
+    <div class="campo campo--ancho tesoreria">
+      <label class="campo__etiqueta" for="correoNotificacionesTesoreria">
+        <span>Correo Electrónico para Notificaciones de Tesorería (Opcional)</span>
+      </label>
+
+      <mat-form-field appearance="outline" class="tesoreria__correo">
+        <mat-icon matPrefix aria-hidden="true">alternate_email</mat-icon>
+        <input
+          matInput
+          id="correoNotificacionesTesoreria"
+          type="email"
+          inputmode="email"
+          formControlName="correoNotificacionesTesoreria"
+          maxlength="100"
+          autocomplete="email"
+          placeholder="correo@ejemplo.com"
+        />
+        @if (mensajeError("correoNotificacionesTesoreria", "email"); as mensaje) {
+          <mat-error>{{ mensaje }}</mat-error>
+        }
+        @if (mensajeError("correoNotificacionesTesoreria", "maxlength"); as mensaje) {
+          <mat-error>{{ mensaje }}</mat-error>
+        }
+      </mat-form-field>
+
+      <span class="campo__ayuda">
+        A esta casilla se enviarán las constancias de transferencia y volantes
+        de retención en la fuente practicadas por la UD.
+      </span>
+
+      <mat-checkbox formControlName="autorizacionGiro" class="tesoreria__autorizacion">
+        Autorizo expresamente a la
+        <strong>Universidad Distrital Francisco José de Caldas</strong>
+        a efectuar el abono directo en la cuenta bancaria registrada por
+        concepto de las obligaciones contractuales pactadas, exonerándola de
+        responsabilidades por inconsistencias en los datos proporcionados.
+      </mat-checkbox>
+    </div>
+    @if (cuentasBancariasMid.length > 0) {
+      <section aria-label="Cuentas bancarias consultadas en el MID">
+        <h4>Cuentas bancarias registradas en el MID</h4>
+        <ul>
+          @for (cuenta of cuentasBancariasMid; track $index) {
+            <li>
+              Banco ID: {{ cuenta.EntidadBancariaId ?? "No disponible" }} ·
+              Tipo de cuenta ID: {{ cuenta.TipoCuentaId ?? "No disponible" }} ·
+              Número: {{ cuenta.NumeroCuenta ?? "No disponible" }}
+              @if (cuenta.MontoCapitalAutorizado !== undefined) {
+                · Capital autorizado: {{ cuenta.MontoCapitalAutorizado }}
+              }
+              @if (cuenta.ContactoId !== undefined) {
+                · Contacto ID: {{ cuenta.ContactoId }}
+              }
+            </li>
+          }
+        </ul>
+      </section>
+    }
+  </plantilla-tarjeta-contenedora>
+</div>

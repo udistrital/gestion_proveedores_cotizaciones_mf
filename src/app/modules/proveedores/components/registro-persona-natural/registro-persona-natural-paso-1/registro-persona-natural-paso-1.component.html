@@ -1,0 +1,1338 @@
+<div class="formulario-material paso-1">
+  <registro-persona-juridica-estado-catalogos
+    class="formulario-material"
+    [cargando]="estadoCatalogos.cargando"
+    [error]="estadoCatalogos.error"
+    (reintentar)="reintentarCatalogos.emit()"
+  ></registro-persona-juridica-estado-catalogos>
+
+  <banner-paso
+    icono="verified_user"
+    titulo="Paso 1: Identificación y Caracterización Ciudadana"
+    [etiquetas]="['Ley 1581 de 2012', 'Decreto 1082 / Normativa UD']"
+    descripcion="Valide su información de identificación personal, datos de expedición, caracterización socio-demográfica conforme a las directrices de la Corte Constitucional y configure su dirección fiscal estandarizada bajo el formato oficial de la DIAN para el expediente único de la Universidad Distrital."
+  ></banner-paso>
+
+  <!-- ───────────────────────── 1. IDENTIFICACIÓN ───────────────────────── -->
+  <plantilla-tarjeta-contenedora
+    icon="badge"
+    title="1. Identificación y Datos Básicos de la Persona"
+    description="Conforme al Registro Nacional de Identificación Ciudadana y lineamientos contractuales de la Universidad Distrital."
+  >
+    <ng-container acciones>
+      <span class="chip chip--recto">Tipo Persona: Natural</span>
+    </ng-container>
+
+    <div [formGroup]="identificacionForm">
+      <div class="campo-grid campo-grid--four">
+        <div class="campo">
+          <label class="campo__etiqueta" for="primerApellido">
+            <span>Primer Apellido <b aria-hidden="true">*</b></span>
+          </label>
+          <mat-form-field appearance="outline">
+            <input
+              matInput
+              id="primerApellido"
+              type="text"
+              formControlName="primerApellido"
+              placeholder="Ej. González"
+              autocomplete="family-name"
+            />
+            @if (errorRequerido(identificacionForm, "primerApellido")) {
+              <mat-error>Este campo es obligatorio.</mat-error>
+            }
+            @if (errorCampo(identificacionForm, "primerApellido", "maxlength")) {
+              <mat-error>Máximo 100 caracteres.</mat-error>
+            }
+          </mat-form-field>
+        </div>
+
+        <div class="campo">
+          <label class="campo__etiqueta" for="segundoApellido">
+            <span>Segundo Apellido</span>
+          </label>
+          <mat-form-field appearance="outline">
+            <input
+              matInput
+              id="segundoApellido"
+              type="text"
+              formControlName="segundoApellido"
+              placeholder="Ej. Pérez"
+              autocomplete="additional-name"
+            />
+            @if (errorCampo(identificacionForm, "segundoApellido", "maxlength")) {
+              <mat-error>Máximo 100 caracteres.</mat-error>
+            }
+          </mat-form-field>
+        </div>
+
+        <div class="campo">
+          <label class="campo__etiqueta" for="primerNombre">
+            <span>Primer Nombre <b aria-hidden="true">*</b></span>
+          </label>
+          <mat-form-field appearance="outline">
+            <input
+              matInput
+              id="primerNombre"
+              type="text"
+              formControlName="primerNombre"
+              placeholder="Ej. Carlos"
+              autocomplete="given-name"
+            />
+            @if (errorRequerido(identificacionForm, "primerNombre")) {
+              <mat-error>Este campo es obligatorio.</mat-error>
+            }
+            @if (errorCampo(identificacionForm, "primerNombre", "maxlength")) {
+              <mat-error>Máximo 100 caracteres.</mat-error>
+            }
+          </mat-form-field>
+        </div>
+
+        <div class="campo">
+          <label class="campo__etiqueta" for="segundoNombre">
+            <span>Segundo Nombre</span>
+          </label>
+          <mat-form-field appearance="outline">
+            <input
+              matInput
+              id="segundoNombre"
+              type="text"
+              formControlName="segundoNombre"
+              placeholder="Ej. Javier"
+              autocomplete="additional-name"
+            />
+            @if (errorCampo(identificacionForm, "segundoNombre", "maxlength")) {
+              <mat-error>Máximo 100 caracteres.</mat-error>
+            }
+          </mat-form-field>
+        </div>
+      </div>
+
+      <h3 class="seccion-titulo">
+        <mat-icon aria-hidden="true">credit_card</mat-icon>
+        Documento de Identificación
+      </h3>
+
+      <div class="campo-grid campo-grid--five">
+        <div class="campo">
+          <label class="campo__etiqueta" for="tipoDocumento">
+            <span>Tipo Documento <b aria-hidden="true">*</b></span>
+          </label>
+          <mat-form-field appearance="outline">
+            <mat-select
+              id="tipoDocumento"
+              formControlName="tipoDocumento"
+              placeholder="Seleccione..."
+            >
+              <mat-option value="">Seleccione...</mat-option>
+              @for (opcion of opcionesTipoDocumento; track opcion.id) {
+                <mat-option [value]="opcion.id">{{ opcion.nombre }}</mat-option>
+              }
+            </mat-select>
+            @if (errorRequerido(identificacionForm, "tipoDocumento")) {
+              <mat-error>Este campo es obligatorio.</mat-error>
+            }
+          </mat-form-field>
+        </div>
+
+        <div class="campo">
+          <label class="campo__etiqueta" for="confirmarTipoDocumento">
+            <span>Confirmar Tipo Doc. <b aria-hidden="true">*</b></span>
+          </label>
+          <mat-form-field appearance="outline">
+            <mat-select
+              id="confirmarTipoDocumento"
+              formControlName="confirmarTipoDocumento"
+              placeholder="Seleccione..."
+            >
+              <mat-option value="">Seleccione...</mat-option>
+              @for (opcion of opcionesTipoDocumento; track opcion.id) {
+                <mat-option [value]="opcion.id">{{ opcion.nombre }}</mat-option>
+              }
+            </mat-select>
+            @if (errorRequerido(identificacionForm, "confirmarTipoDocumento")) {
+              <mat-error>Este campo es obligatorio.</mat-error>
+            }
+            @if (errorCoinciden(identificacionForm, "confirmarTipoDocumento")) {
+              <mat-error>El tipo de documento no coincide.</mat-error>
+            }
+          </mat-form-field>
+        </div>
+
+        <div class="campo">
+          <label class="campo__etiqueta" for="numeroDocumento">
+            <span>Número Documento <b aria-hidden="true">*</b></span>
+          </label>
+          <mat-form-field appearance="outline">
+            <input
+              matInput
+              id="numeroDocumento"
+              type="text"
+              formControlName="numeroDocumento"
+              placeholder="Número de documento"
+              autocomplete="off"
+            />
+            @if (errorRequerido(identificacionForm, "numeroDocumento")) {
+              <mat-error>Este campo es obligatorio.</mat-error>
+            }
+            @if (errorCampo(identificacionForm, "numeroDocumento", "pattern")) {
+              <mat-error>
+                No use espacios internos, comas, dos puntos ni caracteres de control.
+              </mat-error>
+            }
+            @if (errorCampo(identificacionForm, "numeroDocumento", "maxlength")) {
+              <mat-error>Máximo 50 caracteres.</mat-error>
+            }
+          </mat-form-field>
+        </div>
+
+        <div class="campo">
+          <label class="campo__etiqueta" for="confirmarNumeroDocumento">
+            <span>Confirmar Número <b aria-hidden="true">*</b></span>
+          </label>
+          <mat-form-field appearance="outline">
+            <input
+              matInput
+              id="confirmarNumeroDocumento"
+              type="text"
+              formControlName="confirmarNumeroDocumento"
+              placeholder="Confirme el documento"
+              autocomplete="off"
+            />
+            @if (errorRequerido(identificacionForm, "confirmarNumeroDocumento")) {
+              <mat-error>Este campo es obligatorio.</mat-error>
+            }
+            @if (errorCampo(identificacionForm, "confirmarNumeroDocumento", "pattern")) {
+              <mat-error>
+                No use espacios internos, comas, dos puntos ni caracteres de control.
+              </mat-error>
+            }
+            @if (errorCampo(identificacionForm, "confirmarNumeroDocumento", "maxlength")) {
+              <mat-error>Máximo 50 caracteres.</mat-error>
+            }
+            @if (errorCoinciden(identificacionForm, "confirmarNumeroDocumento")) {
+              <mat-error>Los números de documento no coinciden.</mat-error>
+            }
+          </mat-form-field>
+        </div>
+
+        <div class="campo">
+          <label class="campo__etiqueta" for="dv">
+            <span>Dígito Verif. (DV)</span>
+          </label>
+          <mat-form-field appearance="outline">
+            <input
+              matInput
+              id="dv"
+              type="text"
+              formControlName="dv"
+              maxlength="1"
+              inputmode="numeric"
+            />
+            @if (errorCampo(identificacionForm, "dv", "maxlength")) {
+              <mat-error>El DV debe tener máximo un carácter.</mat-error>
+            }
+          </mat-form-field>
+        </div>
+      </div>
+
+      <h3 class="seccion-titulo">
+        <mat-icon aria-hidden="true">event</mat-icon>
+        Datos de Expedición y Nacimiento
+      </h3>
+
+      <div class="campo-grid campo-grid--four">
+        <campo-fecha
+          formControlName="fechaExpedicion"
+          etiqueta="Fecha Expedición"
+          [max]="fechaMaxima"
+        ></campo-fecha>
+
+        <div class="campo">
+          <label class="campo__etiqueta" for="paisExpedicion">
+            <span>País Expedición <b aria-hidden="true">*</b></span>
+          </label>
+          <app-search-selection
+            id="paisExpedicion"
+            formControlName="paisExpedicion"
+            [items]="opciones('paises')"
+            labelKey="nombre"
+            valueKey="id"
+            placeholder="Seleccione un país"
+            ariaLabel="País de expedición"
+            noSelectionErrorMessage="Seleccione un país."
+          ></app-search-selection>
+        </div>
+
+        <div class="campo">
+          <label class="campo__etiqueta" for="departamentoExpedicion">
+            <span>Departamento Expedición <b aria-hidden="true">*</b></span>
+          </label>
+          <app-search-selection
+            id="departamentoExpedicion"
+            formControlName="departamentoExpedicion"
+            [items]="geografia.departamentosExpedicion.opciones"
+            labelKey="nombre"
+            valueKey="id"
+            placeholder="Seleccione un departamento"
+            ariaLabel="Departamento de expedición"
+            noSelectionErrorMessage="Seleccione un departamento."
+          ></app-search-selection>
+          <ng-container
+            *ngTemplateOutlet="estadoLista; context: { $implicit: geografia.departamentosExpedicion, clave: 'departamentosExpedicion' }"
+          ></ng-container>
+        </div>
+
+        <div class="campo">
+          <label class="campo__etiqueta" for="ciudadExpedicion">
+            <span>Ciudad Expedición <b aria-hidden="true">*</b></span>
+          </label>
+          <app-search-selection
+            id="ciudadExpedicion"
+            formControlName="ciudadExpedicion"
+            [items]="geografia.ciudadesExpedicion.opciones"
+            labelKey="nombre"
+            valueKey="id"
+            placeholder="Seleccione una ciudad"
+            ariaLabel="Ciudad de expedición"
+            noSelectionErrorMessage="Seleccione una ciudad."
+          ></app-search-selection>
+          <ng-container
+            *ngTemplateOutlet="estadoLista; context: { $implicit: geografia.ciudadesExpedicion, clave: 'ciudadesExpedicion' }"
+          ></ng-container>
+        </div>
+
+        <campo-fecha
+          formControlName="fechaNacimiento"
+          etiqueta="Fecha de Nacimiento"
+          [max]="fechaMaxima"
+        ></campo-fecha>
+
+        <div class="campo">
+          <label class="campo__etiqueta" for="rangoEdad">
+            <span>Rango de edad <b aria-hidden="true">*</b></span>
+          </label>
+          <mat-form-field appearance="outline">
+            <mat-select id="rangoEdad" formControlName="rangoEdad" placeholder="Seleccione...">
+              <mat-option value="">Seleccione...</mat-option>
+              @for (opcion of opciones("rangoEdad"); track opcion.id) {
+                <mat-option [value]="opcion.id">{{ opcion.nombre }}</mat-option>
+              }
+            </mat-select>
+            @if (errorRequerido(identificacionForm, "rangoEdad")) {
+              <mat-error>Este campo es obligatorio.</mat-error>
+            }
+          </mat-form-field>
+        </div>
+
+        <div class="campo">
+          <label class="campo__etiqueta" for="genero">
+            <span>Género <b aria-hidden="true">*</b></span>
+          </label>
+          <mat-form-field appearance="outline">
+            <mat-select id="genero" formControlName="genero" placeholder="Seleccione...">
+              <mat-option value="">Seleccione...</mat-option>
+              @for (opcion of opciones("genero"); track opcion.id) {
+                <mat-option [value]="opcion.id">{{ opcion.nombre }}</mat-option>
+              }
+            </mat-select>
+            @if (errorRequerido(identificacionForm, "genero")) {
+              <mat-error>Este campo es obligatorio.</mat-error>
+            }
+          </mat-form-field>
+        </div>
+
+        <div class="campo">
+          <label class="campo__etiqueta" for="paisNacimiento">
+            <span>País de Nacimiento <b aria-hidden="true">*</b></span>
+          </label>
+          <app-search-selection
+            id="paisNacimiento"
+            formControlName="paisNacimiento"
+            [items]="opciones('paises')"
+            labelKey="nombre"
+            valueKey="id"
+            placeholder="Seleccione un país"
+            ariaLabel="País de nacimiento"
+            noSelectionErrorMessage="Seleccione un país."
+          ></app-search-selection>
+          @if (errorRequerido(identificacionForm, "paisNacimiento")) {
+            <span class="campo__fallo" role="alert">Seleccione el país de nacimiento.</span>
+          }
+        </div>
+
+        <div class="campo">
+          <label class="campo__etiqueta" for="perfilRolPrincipal">
+            <span>Perfil / Rol Principal <b aria-hidden="true">*</b></span>
+          </label>
+          <mat-form-field appearance="outline">
+            <mat-select
+              id="perfilRolPrincipal"
+              formControlName="perfilRolPrincipal"
+              placeholder="Seleccione..."
+            >
+              <mat-option value="">Seleccione...</mat-option>
+              @for (opcion of opciones("perfilRolPrincipal"); track opcion.id) {
+                <mat-option [value]="opcion.id">{{ opcion.nombre }}</mat-option>
+              }
+            </mat-select>
+            @if (errorRequerido(identificacionForm, "perfilRolPrincipal")) {
+              <mat-error>Este campo es obligatorio.</mat-error>
+            }
+          </mat-form-field>
+        </div>
+      </div>
+    </div>
+  </plantilla-tarjeta-contenedora>
+
+  <aviso-legal-formulario
+    icon="gavel"
+    title="Aviso legal obligatorio · Tratamiento de información sensible"
+  >
+    <p>
+      Recuerde que el <strong>Registro y Tratamiento de Información sensible</strong>
+      se realizará de estricta conformidad con lo establecido en la
+      <strong>Ley Estatutaria 1581 de 2012</strong> y los pronunciamientos de la
+      <strong>Sentencia C-334 de 2010 de la Corte Constitucional</strong>.
+      Esta caracterización tiene fines exclusivos de enfoque diferencial,
+      formulación de política institucional y cumplimiento tributario.
+    </p>
+  </aviso-legal-formulario>
+
+  <!-- ─────────────────────── 2. CARACTERIZACIÓN ────────────────────────── -->
+  <plantilla-tarjeta-contenedora
+    icon="person_search"
+    title="2. Caracterización Socio-Demográfica y Enfoque Diferencial"
+    description="Datos necesarios para el cumplimiento de equidad, inclusión y reportes a entes de control del Estado."
+  >
+    <div [formGroup]="caracterizacionForm" class="caracterizacion">
+      <div class="campo-grid campo-grid--three">
+        <div class="campo">
+          <label class="campo__etiqueta" for="grupoEtnico">
+            <span>Grupo Étnico <b aria-hidden="true">*</b></span>
+          </label>
+          <mat-form-field appearance="outline">
+            <mat-select id="grupoEtnico" formControlName="grupoEtnico" placeholder="Seleccione...">
+              <mat-option value="">Seleccione...</mat-option>
+              @for (opcion of opcionesGrupoEtnico; track opcion.id) {
+                <mat-option [value]="opcion.id">{{ opcion.nombre }}</mat-option>
+              }
+            </mat-select>
+            @if (errorRequerido(caracterizacionForm, "grupoEtnico")) {
+              <mat-error>Este campo es obligatorio.</mat-error>
+            }
+          </mat-form-field>
+        </div>
+
+        <div class="campo">
+          <label class="campo__etiqueta" for="seReconoceComo">
+            <span>Usted se reconoce como</span>
+          </label>
+          <mat-form-field appearance="outline">
+            <mat-select
+              id="seReconoceComo"
+              formControlName="seReconoceComo"
+              placeholder="Seleccione..."
+            >
+              <mat-option value="">Seleccione...</mat-option>
+              @for (opcion of opciones("seReconoceComo"); track opcion.id) {
+                <mat-option [value]="opcion.id">{{ opcion.nombre }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        </div>
+
+        <div class="campo">
+          <label class="campo__etiqueta" for="orientacionSexual">
+            <span>¿Orientación Sexual?</span>
+          </label>
+          <mat-form-field appearance="outline">
+            <mat-select
+              id="orientacionSexual"
+              formControlName="orientacionSexual"
+              placeholder="Seleccione..."
+            >
+              <mat-option value="">Seleccione...</mat-option>
+              @for (opcion of opciones("orientacionSexual"); track opcion.id) {
+                <mat-option [value]="opcion.id">{{ opcion.nombre }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        </div>
+
+        <div class="campo">
+          <label class="campo__etiqueta" for="esMigrante">
+            <span>¿Es usted migrante? <b aria-hidden="true">*</b></span>
+          </label>
+          <mat-form-field appearance="outline">
+            <mat-select id="esMigrante" formControlName="esMigrante" placeholder="Seleccione...">
+              <mat-option [value]="null">Seleccione...</mat-option>
+              @for (opcion of opcionesSiNo; track opcion.id) {
+                <mat-option [value]="opcion.id">{{ opcion.nombre }}</mat-option>
+              }
+            </mat-select>
+            @if (errorRequerido(caracterizacionForm, "esMigrante")) {
+              <mat-error>Este campo es obligatorio.</mat-error>
+            }
+          </mat-form-field>
+        </div>
+
+        <div class="campo">
+          <label class="campo__etiqueta" for="victimaConflictoArmado">
+            <span>¿Víctima del conflicto armado? <b aria-hidden="true">*</b></span>
+          </label>
+          <mat-form-field appearance="outline">
+            <mat-select
+              id="victimaConflictoArmado"
+              formControlName="victimaConflictoArmado"
+              placeholder="Seleccione..."
+            >
+              <mat-option [value]="null">Seleccione...</mat-option>
+              @for (opcion of opcionesSiNo; track opcion.id) {
+                <mat-option [value]="opcion.id">{{ opcion.nombre }}</mat-option>
+              }
+            </mat-select>
+            @if (errorRequerido(caracterizacionForm, "victimaConflictoArmado")) {
+              <mat-error>Este campo es obligatorio.</mat-error>
+            }
+          </mat-form-field>
+        </div>
+
+        <div class="campo">
+          <label class="campo__etiqueta" for="tieneHijos">
+            <span>¿Tiene Hijos? <b aria-hidden="true">*</b></span>
+          </label>
+          <mat-form-field appearance="outline">
+            <mat-select id="tieneHijos" formControlName="tieneHijos" placeholder="Seleccione...">
+              <mat-option [value]="null">Seleccione...</mat-option>
+              @for (opcion of opcionesSiNo; track opcion.id) {
+                <mat-option [value]="opcion.id">{{ opcion.nombre }}</mat-option>
+              }
+            </mat-select>
+            @if (errorRequerido(caracterizacionForm, "tieneHijos")) {
+              <mat-error>Este campo es obligatorio.</mat-error>
+            }
+          </mat-form-field>
+        </div>
+
+        @if (tieneHijosAfirmativo) {
+          <div class="campo">
+            <label class="campo__etiqueta" for="numeroHijos">
+              <span>¿Cuántos hijos? <b aria-hidden="true">*</b></span>
+            </label>
+            <mat-form-field appearance="outline">
+              <input
+                matInput
+                id="numeroHijos"
+                type="number"
+                min="0"
+                step="1"
+                inputmode="numeric"
+                formControlName="numeroHijos"
+                placeholder="Ej. 1"
+              />
+              @if (errorRequerido(caracterizacionForm, "numeroHijos")) {
+                <mat-error>Este campo es obligatorio.</mat-error>
+              }
+              @if (
+                errorCampo(caracterizacionForm, "numeroHijos", "min") ||
+                errorCampo(caracterizacionForm, "numeroHijos", "pattern")
+              ) {
+                <mat-error>Ingrese un número de hijos válido.</mat-error>
+              }
+            </mat-form-field>
+          </div>
+        }
+
+        <div class="campo">
+          <label class="campo__etiqueta" for="esCabezaFamilia">
+            <span>¿Es Cabeza de Familia? <b aria-hidden="true">*</b></span>
+          </label>
+          <mat-form-field appearance="outline">
+            <mat-select
+              id="esCabezaFamilia"
+              formControlName="esCabezaFamilia"
+              placeholder="Seleccione..."
+            >
+              <mat-option [value]="null">Seleccione...</mat-option>
+              @for (opcion of opcionesSiNo; track opcion.id) {
+                <mat-option [value]="opcion.id">{{ opcion.nombre }}</mat-option>
+              }
+            </mat-select>
+            @if (errorRequerido(caracterizacionForm, "esCabezaFamilia")) {
+              <mat-error>Este campo es obligatorio.</mat-error>
+            }
+          </mat-form-field>
+        </div>
+
+        <div class="campo">
+          <label class="campo__etiqueta" for="esPep">
+            <span>Persona Expuesta Políticamente (PEP) <b aria-hidden="true">*</b></span>
+          </label>
+          <mat-form-field appearance="outline">
+            <mat-select id="esPep" formControlName="esPep" placeholder="Seleccione...">
+              <mat-option [value]="null">Seleccione...</mat-option>
+              @for (opcion of opcionesSiNo; track opcion.id) {
+                <mat-option [value]="opcion.id">{{ opcion.nombre }}</mat-option>
+              }
+            </mat-select>
+            @if (errorRequerido(caracterizacionForm, "esPep")) {
+              <mat-error>Este campo es obligatorio.</mat-error>
+            }
+          </mat-form-field>
+        </div>
+
+        <div class="campo">
+          <label class="campo__etiqueta" for="personasACargo">
+            <span>¿Tiene Personas a Cargo? <b aria-hidden="true">*</b></span>
+          </label>
+          <mat-form-field appearance="outline">
+            <mat-select
+              id="personasACargo"
+              formControlName="personasACargo"
+              placeholder="Seleccione..."
+            >
+              <mat-option [value]="null">Seleccione...</mat-option>
+              @for (opcion of opcionesSiNo; track opcion.id) {
+                <mat-option [value]="opcion.id">{{ opcion.nombre }}</mat-option>
+              }
+            </mat-select>
+            @if (errorRequerido(caracterizacionForm, "personasACargo")) {
+              <mat-error>Este campo es obligatorio.</mat-error>
+            }
+          </mat-form-field>
+        </div>
+
+        <div class="campo">
+          <label class="campo__etiqueta" for="estadoCivil">
+            <span>Estado Civil <b aria-hidden="true">*</b></span>
+          </label>
+          <mat-form-field appearance="outline">
+            <mat-select id="estadoCivil" formControlName="estadoCivil" placeholder="Seleccione...">
+              <mat-option value="">Seleccione...</mat-option>
+              @for (opcion of opciones("estadoCivil"); track opcion.id) {
+                <mat-option [value]="opcion.id">{{ opcion.nombre }}</mat-option>
+              }
+            </mat-select>
+            @if (errorRequerido(caracterizacionForm, "estadoCivil")) {
+              <mat-error>Este campo es obligatorio.</mat-error>
+            }
+          </mat-form-field>
+        </div>
+
+        <div class="campo">
+          <label class="campo__etiqueta" for="discapacidad">
+            <span>¿Tiene alguna condición de Discapacidad? <b aria-hidden="true">*</b></span>
+          </label>
+          <mat-form-field appearance="outline">
+            <mat-select id="discapacidad" formControlName="discapacidad" placeholder="Seleccione...">
+              <mat-option value="">Seleccione...</mat-option>
+              @for (opcion of opcionesDiscapacidad; track opcion.id) {
+                <mat-option [value]="opcion.id">{{ opcion.nombre }}</mat-option>
+              }
+            </mat-select>
+            @if (errorRequerido(caracterizacionForm, "discapacidad")) {
+              <mat-error>Este campo es obligatorio.</mat-error>
+            }
+          </mat-form-field>
+        </div>
+
+        <div class="campo">
+          <label class="campo__etiqueta" for="esReincorporado">
+            <span>¿Es reincorporado? <b aria-hidden="true">*</b></span>
+          </label>
+          <mat-form-field appearance="outline">
+            <mat-select
+              id="esReincorporado"
+              formControlName="esReincorporado"
+              placeholder="Seleccione..."
+            >
+              <mat-option [value]="null">Seleccione...</mat-option>
+              @for (opcion of opcionesSiNo; track opcion.id) {
+                <mat-option [value]="opcion.id">{{ opcion.nombre }}</mat-option>
+              }
+            </mat-select>
+            @if (errorRequerido(caracterizacionForm, "esReincorporado")) {
+              <mat-error>Este campo es obligatorio.</mat-error>
+            }
+          </mat-form-field>
+        </div>
+
+        <div class="campo">
+          <label class="campo__etiqueta" for="esPrimeraVinculacion">
+            <span>¿Es su primera vinculación laboral y/o contractual? <b aria-hidden="true">*</b></span>
+          </label>
+          <mat-form-field appearance="outline">
+            <mat-select
+              id="esPrimeraVinculacion"
+              formControlName="esPrimeraVinculacion"
+              placeholder="Seleccione..."
+            >
+              <mat-option [value]="null">Seleccione...</mat-option>
+              @for (opcion of opcionesSiNo; track opcion.id) {
+                <mat-option [value]="opcion.id">{{ opcion.nombre }}</mat-option>
+              }
+            </mat-select>
+            @if (errorRequerido(caracterizacionForm, "esPrimeraVinculacion")) {
+              <mat-error>Este campo es obligatorio.</mat-error>
+            }
+          </mat-form-field>
+        </div>
+
+        @if (caracterizacionForm.get("personasACargo")?.value === true) {
+          <div class="campo-grid campo-grid--two">
+            <mat-checkbox formControlName="dependienteHijoMejorEdad">
+              Hijo menor de edad
+            </mat-checkbox>
+            <mat-checkbox formControlName="dependienteHijoMenos23Estudiando">
+              Hijo menor de 23 años estudiando
+            </mat-checkbox>
+            <mat-checkbox formControlName="dependienteHijoMas23Discapacitado">
+              Hijo mayor de 23 años con discapacidad
+            </mat-checkbox>
+            <mat-checkbox formControlName="dependienteConyuge">
+              Cónyuge o compañero(a) permanente
+            </mat-checkbox>
+            <mat-checkbox formControlName="dependientePadreOHermano">
+              Padre, madre o hermano(a) a cargo
+            </mat-checkbox>
+          </div>
+        }
+      </div>
+
+      <h3 class="seccion-titulo">
+        <mat-icon aria-hidden="true">work_history</mat-icon>
+        Información de Experiencia para Calificación Contractual
+      </h3>
+
+      <div [formGroup]="experienciaForm" class="campo-grid campo-grid--two">
+        <div class="campo">
+          <label class="campo__etiqueta" for="experienciaLaboralTotal">
+            <span>Experiencia Laboral Total (en meses) <b aria-hidden="true">*</b></span>
+          </label>
+          <mat-form-field appearance="outline">
+            <mat-icon matPrefix aria-hidden="true">calendar_month</mat-icon>
+            <input
+              matInput
+              id="experienciaLaboralTotal"
+              type="number"
+              min="0"
+              step="1"
+              inputmode="numeric"
+              formControlName="experienciaLaboralTotal"
+            />
+            <span matSuffix class="experiencia__sufijo">
+              <span class="experiencia__spin">
+                <button
+                  type="button"
+                  class="experiencia__spin-boton"
+                  aria-label="Aumentar experiencia laboral total"
+                  (click)="incrementarMeses('experienciaLaboralTotal')"
+                >
+                  ▲
+                </button>
+                <button
+                  type="button"
+                  class="experiencia__spin-boton"
+                  aria-label="Disminuir experiencia laboral total"
+                  (click)="decrementarMeses('experienciaLaboralTotal')"
+                >
+                  ▼
+                </button>
+              </span>
+              <span class="experiencia__unidad">MESES</span>
+            </span>
+            @if (errorRequerido(experienciaForm, "experienciaLaboralTotal")) {
+              <mat-error>Este campo es obligatorio.</mat-error>
+            }
+            @if (errorCampo(experienciaForm, "experienciaLaboralTotal", "min")) {
+              <mat-error>El valor debe ser mayor o igual a 0.</mat-error>
+            }
+          </mat-form-field>
+          <span class="campo__ayuda">
+            Equivale a: ~{{ equivalenciaAnios("experienciaLaboralTotal") }} años
+          </span>
+        </div>
+
+        <div class="campo">
+          <label class="campo__etiqueta" for="experienciaProfesional">
+            <span>Experiencia Profesional (en meses) <b aria-hidden="true">*</b></span>
+          </label>
+          <mat-form-field appearance="outline">
+            <mat-icon matPrefix aria-hidden="true">school</mat-icon>
+            <input
+              matInput
+              id="experienciaProfesional"
+              type="number"
+              min="0"
+              step="1"
+              inputmode="numeric"
+              formControlName="experienciaProfesional"
+            />
+            <span matSuffix class="experiencia__sufijo">
+              <span class="experiencia__spin">
+                <button
+                  type="button"
+                  class="experiencia__spin-boton"
+                  aria-label="Aumentar experiencia profesional"
+                  (click)="incrementarMeses('experienciaProfesional')"
+                >
+                  ▲
+                </button>
+                <button
+                  type="button"
+                  class="experiencia__spin-boton"
+                  aria-label="Disminuir experiencia profesional"
+                  (click)="decrementarMeses('experienciaProfesional')"
+                >
+                  ▼
+                </button>
+              </span>
+              <span class="experiencia__unidad">MESES</span>
+            </span>
+            @if (errorRequerido(experienciaForm, "experienciaProfesional")) {
+              <mat-error>Este campo es obligatorio.</mat-error>
+            }
+            @if (errorCampo(experienciaForm, "experienciaProfesional", "min")) {
+              <mat-error>El valor debe ser mayor o igual a 0.</mat-error>
+            }
+          </mat-form-field>
+          <span class="campo__ayuda">
+            Equivale a: ~{{ equivalenciaAnios("experienciaProfesional") }} años
+          </span>
+        </div>
+      </div>
+    </div>
+  </plantilla-tarjeta-contenedora>
+
+  <!-- ───────────────────── 3. INFORMACIÓN TRIBUTARIA ───────────────────── -->
+  <plantilla-tarjeta-contenedora
+    icon="account_balance"
+    title="3. Información para Retenciones y Beneficios Tributarios"
+    description="Para determinación precisa de bases de retención en la fuente por nómina / honorarios."
+  >
+    <div [formGroup]="tributarioForm" class="campo-grid campo-grid--three">
+      <div class="campo">
+        <label class="campo__etiqueta" for="declaranteRenta">
+          <span>¿Cómo Persona Natural es Declarante de Renta? <b aria-hidden="true">*</b></span>
+        </label>
+        <mat-form-field appearance="outline">
+          <mat-select id="declaranteRenta" formControlName="declaranteRenta" placeholder="Seleccione...">
+            @for (opcion of opcionesSiNo; track opcion.id) {
+              <mat-option [value]="opcion.id">{{ opcion.nombre }}</mat-option>
+            }
+          </mat-select>
+          @if (errorRequerido(tributarioForm, "declaranteRenta")) {
+            <mat-error>Este campo es obligatorio.</mat-error>
+          }
+        </mat-form-field>
+      </div>
+
+      <div class="campo">
+        <label class="campo__etiqueta" for="medicinaPrepagada">
+          <span>¿Posee Medicina Prepagada actualmente? <b aria-hidden="true">*</b></span>
+        </label>
+        <mat-form-field appearance="outline">
+          <mat-select
+            id="medicinaPrepagada"
+            formControlName="medicinaPrepagada"
+            placeholder="Seleccione..."
+          >
+            @for (opcion of opcionesSiNo; track opcion.id) {
+              <mat-option [value]="opcion.id">{{ opcion.nombre }}</mat-option>
+            }
+          </mat-select>
+          @if (errorRequerido(tributarioForm, "medicinaPrepagada")) {
+            <mat-error>Este campo es obligatorio.</mat-error>
+          }
+        </mat-form-field>
+      </div>
+
+      <div class="campo">
+        <label class="campo__etiqueta" for="cuentaAfc">
+          <span>¿Posee Cuenta AFC (Ahorro para Fomento a la Construcción)? <b aria-hidden="true">*</b></span>
+        </label>
+        <mat-form-field appearance="outline">
+          <mat-select id="cuentaAfc" formControlName="cuentaAfc" placeholder="Seleccione...">
+            @for (opcion of opcionesSiNo; track opcion.id) {
+              <mat-option [value]="opcion.id">{{ opcion.nombre }}</mat-option>
+            }
+          </mat-select>
+          @if (errorRequerido(tributarioForm, "cuentaAfc")) {
+            <mat-error>Este campo es obligatorio.</mat-error>
+          }
+        </mat-form-field>
+      </div>
+
+      <div class="campo">
+        <label class="campo__etiqueta" for="responsableIva">
+          <span>¿Es Responsable de IVA? <b aria-hidden="true">*</b></span>
+        </label>
+        <mat-form-field appearance="outline">
+          <mat-select
+            id="responsableIva"
+            formControlName="responsableIva"
+            placeholder="Seleccione..."
+          >
+            @for (opcion of opcionesSiNo; track opcion.id) {
+              <mat-option [value]="opcion.id">{{ opcion.nombre }}</mat-option>
+            }
+          </mat-select>
+          @if (errorRequerido(tributarioForm, "responsableIva")) {
+            <mat-error>Este campo es obligatorio.</mat-error>
+          }
+        </mat-form-field>
+      </div>
+
+      <div class="campo">
+        <label class="campo__etiqueta" for="resideFiscalmenteColombia">
+          <span>¿Reside Fiscalmente en Colombia? <b aria-hidden="true">*</b></span>
+        </label>
+        <mat-form-field appearance="outline">
+          <mat-select
+            id="resideFiscalmenteColombia"
+            formControlName="resideFiscalmenteColombia"
+            placeholder="Seleccione..."
+          >
+            @for (opcion of opcionesSiNo; track opcion.id) {
+              <mat-option [value]="opcion.id">{{ opcion.nombre }}</mat-option>
+            }
+          </mat-select>
+          @if (errorRequerido(tributarioForm, "resideFiscalmenteColombia")) {
+            <mat-error>Este campo es obligatorio.</mat-error>
+          }
+        </mat-form-field>
+      </div>
+
+      <div class="campo">
+        <label class="campo__etiqueta" for="aportesPensionVoluntaria">
+          <span>¿Realiza Aportes a Pensión Voluntaria? <b aria-hidden="true">*</b></span>
+        </label>
+        <mat-form-field appearance="outline">
+          <mat-select
+            id="aportesPensionVoluntaria"
+            formControlName="aportesPensionVoluntaria"
+            placeholder="Seleccione..."
+          >
+            @for (opcion of opcionesSiNo; track opcion.id) {
+              <mat-option [value]="opcion.id">{{ opcion.nombre }}</mat-option>
+            }
+          </mat-select>
+          @if (errorRequerido(tributarioForm, "aportesPensionVoluntaria")) {
+            <mat-error>Este campo es obligatorio.</mat-error>
+          }
+        </mat-form-field>
+      </div>
+    </div>
+
+    <div [formGroup]="tributarioForm" class="campo-grid campo-grid--three">
+      @if (tributarioForm.get("medicinaPrepagada")?.value === true) {
+        <div class="campo">
+          <label class="campo__etiqueta" for="valorUvtPrepagada">
+            <span>Valor UVT Medicina Prepagada <b aria-hidden="true">*</b></span>
+          </label>
+          <mat-form-field appearance="outline">
+            <input
+              matInput
+              id="valorUvtPrepagada"
+              type="number"
+              min="0"
+              formControlName="valorUvtPrepagada"
+              placeholder="Valor en UVT"
+            />
+            @if (errorRequerido(tributarioForm, "valorUvtPrepagada")) {
+              <mat-error>Ingrese el valor en UVT.</mat-error>
+            } @else if (errorCampo(tributarioForm, "valorUvtPrepagada", "montoCapitalAutorizado")) {
+              <mat-error>Ingrese un valor numérico mayor o igual a 0.</mat-error>
+            }
+          </mat-form-field>
+        </div>
+      }
+
+      @if (tributarioForm.get("cuentaAfc")?.value === true) {
+        <div class="campo">
+          <label class="campo__etiqueta" for="interesViviendaAfc">
+            <span>Interés Vivienda AFC (0 a 1) <b aria-hidden="true">*</b></span>
+          </label>
+          <mat-form-field appearance="outline">
+            <input
+              matInput
+              id="interesViviendaAfc"
+              type="number"
+              min="0"
+              max="1"
+              step="0.0001"
+              formControlName="interesViviendaAfc"
+              placeholder="Ej. 0.05"
+            />
+            @if (errorRequerido(tributarioForm, "interesViviendaAfc")) {
+              <mat-error>Ingrese el interés AFC.</mat-error>
+            } @else if (errorCampo(tributarioForm, "interesViviendaAfc", "interesAfc")) {
+              <mat-error>El interés debe estar entre 0 y 1.</mat-error>
+            }
+          </mat-form-field>
+        </div>
+
+        <div class="campo">
+          <label class="campo__etiqueta" for="valorAfc">
+            <span>Valor AFC <b aria-hidden="true">*</b></span>
+          </label>
+          <mat-form-field appearance="outline">
+            <input
+              matInput
+              id="valorAfc"
+              type="number"
+              min="0"
+              formControlName="valorAfc"
+              placeholder="Valor en pesos"
+            />
+            @if (errorRequerido(tributarioForm, "valorAfc")) {
+              <mat-error>Ingrese el valor AFC.</mat-error>
+            } @else if (errorCampo(tributarioForm, "valorAfc", "montoCapitalAutorizado")) {
+              <mat-error>Ingrese un valor numérico mayor o igual a 0.</mat-error>
+            }
+          </mat-form-field>
+        </div>
+      }
+
+      @if (tributarioForm.get("aportesPensionVoluntaria")?.value === true) {
+        <div class="campo">
+          <label class="campo__etiqueta" for="valorPensionVoluntaria">
+            <span>Valor Pensión Voluntaria <b aria-hidden="true">*</b></span>
+          </label>
+          <mat-form-field appearance="outline">
+            <input
+              matInput
+              id="valorPensionVoluntaria"
+              type="number"
+              min="0"
+              formControlName="valorPensionVoluntaria"
+              placeholder="Valor en pesos"
+            />
+            @if (errorRequerido(tributarioForm, "valorPensionVoluntaria")) {
+              <mat-error>Ingrese el valor de pensión voluntaria.</mat-error>
+            } @else if (errorCampo(tributarioForm, "valorPensionVoluntaria", "montoCapitalAutorizado")) {
+              <mat-error>Ingrese un valor numérico mayor o igual a 0.</mat-error>
+            }
+          </mat-form-field>
+        </div>
+      }
+    </div>
+  </plantilla-tarjeta-contenedora>
+
+  <!-- ──────────────────── 4. CONTACTO Y RESIDENCIA ─────────────────────── -->
+  <plantilla-tarjeta-contenedora
+    icon="contact_page"
+    title="4. Información de Contacto y Residencia Fiscal (Estándar DIAN)"
+    description="Diligencie la nomenclatura oficial para notificaciones judiciales y administrativas de la Universidad."
+  >
+    <div [formGroup]="residenciaForm" class="residencia">
+      <div class="campo-grid campo-grid--three">
+        <div class="campo">
+          <label class="campo__etiqueta" for="paisResidencia">
+            <span>País de Residencia <b aria-hidden="true">*</b></span>
+          </label>
+          <app-search-selection
+            id="paisResidencia"
+            formControlName="paisResidencia"
+            [items]="opciones('paises')"
+            labelKey="nombre"
+            valueKey="id"
+            placeholder="Seleccione un país"
+            ariaLabel="País de residencia"
+            noSelectionErrorMessage="Seleccione el país de residencia."
+          ></app-search-selection>
+          @if (errorRequerido(residenciaForm, "paisResidencia")) {
+            <span class="campo__fallo" role="alert">Seleccione el país de residencia.</span>
+          }
+        </div>
+
+        <div class="campo">
+          <label class="campo__etiqueta" for="departamentoResidencia">
+            <span>Departamento de Residencia <b aria-hidden="true">*</b></span>
+          </label>
+          <app-search-selection
+            id="departamentoResidencia"
+            formControlName="departamentoResidencia"
+            [items]="geografia.departamentosResidencia.opciones"
+            labelKey="nombre"
+            valueKey="id"
+            placeholder="Seleccione un departamento"
+            ariaLabel="Departamento de residencia"
+            noSelectionErrorMessage="Seleccione un departamento."
+          ></app-search-selection>
+          <ng-container
+            *ngTemplateOutlet="estadoLista; context: { $implicit: geografia.departamentosResidencia, clave: 'departamentosResidencia' }"
+          ></ng-container>
+        </div>
+
+        <div class="campo">
+          <label class="campo__etiqueta" for="ciudadMunicipioResidencia">
+            <span>Ciudad / Municipio <b aria-hidden="true">*</b></span>
+          </label>
+          <app-search-selection
+            id="ciudadMunicipioResidencia"
+            formControlName="ciudadMunicipioResidencia"
+            [items]="geografia.ciudadesResidencia.opciones"
+            labelKey="nombre"
+            valueKey="id"
+            placeholder="Seleccione una ciudad"
+            ariaLabel="Ciudad o municipio de residencia"
+            noSelectionErrorMessage="Seleccione una ciudad."
+          ></app-search-selection>
+          <ng-container
+            *ngTemplateOutlet="estadoLista; context: { $implicit: geografia.ciudadesResidencia, clave: 'ciudadesResidencia' }"
+          ></ng-container>
+        </div>
+      </div>
+
+      @if (esResidenciaColombia) {
+        <direccion-dian
+          [formGroup]="residenciaForm"
+          controlVia="via"
+          controlDetalleVia="detalleVia"
+          controlNumeroCruce="numeroCruce"
+          controlPlacaPuerta="placaPuerta"
+          controlInterior="interior1"
+          controlDetalleInterior="detalleInterior"
+          [opcionesVia]="opciones('tiposVia')"
+          [opcionesInterior]="opciones('tiposInterior')"
+        ></direccion-dian>
+      } @else {
+        <div class="campo">
+          <label class="campo__etiqueta" for="direccionExterior">
+            <span>Dirección de Residencia en el Exterior <b aria-hidden="true">*</b></span>
+          </label>
+          <mat-form-field appearance="outline">
+            <mat-icon matPrefix aria-hidden="true">public</mat-icon>
+            <textarea
+              matInput
+              id="direccionExterior"
+              formControlName="direccionExterior"
+              rows="3"
+              placeholder="Calle, número, ciudad, estado/provincia y código postal"
+            ></textarea>
+            @if (errorRequerido(residenciaForm, "direccionExterior")) {
+              <mat-error>Ingrese la dirección de residencia en el exterior.</mat-error>
+            }
+          </mat-form-field>
+          <span class="campo__ayuda">
+            Si el país seleccionado tiene departamentos/ciudades en el catálogo, también puede seleccionarlos arriba.
+          </span>
+        </div>
+      }
+    </div>
+
+    <h3 class="seccion-titulo">
+      <mat-icon aria-hidden="true">contact_mail</mat-icon>
+      Información de Canales de Contacto Directo
+    </h3>
+
+    <div [formGroup]="contactoForm" class="campo-grid campo-grid--four">
+      <div class="campo">
+        <label class="campo__etiqueta" for="correoElectronico">
+          <span>Correo Electrónico <b aria-hidden="true">*</b></span>
+        </label>
+        <mat-form-field appearance="outline">
+          <mat-icon matPrefix aria-hidden="true">mail</mat-icon>
+          <input
+            matInput
+            id="correoElectronico"
+            type="email"
+            formControlName="correoElectronico"
+            placeholder="correo@ejemplo.com"
+            autocomplete="email"
+          />
+          @if (errorRequerido(contactoForm, "correoElectronico")) {
+            <mat-error>Este campo es obligatorio.</mat-error>
+          }
+          @if (errorCampo(contactoForm, "correoElectronico", "email")) {
+            <mat-error>Ingrese un correo electrónico válido.</mat-error>
+          }
+        </mat-form-field>
+      </div>
+
+      <div class="campo">
+        <label class="campo__etiqueta" for="confirmarCorreoElectronico">
+          <span>Confirmar Correo Electrónico <b aria-hidden="true">*</b></span>
+        </label>
+        <mat-form-field appearance="outline">
+          <mat-icon matPrefix aria-hidden="true">mark_email_read</mat-icon>
+          <input
+            matInput
+            id="confirmarCorreoElectronico"
+            type="email"
+            formControlName="confirmarCorreoElectronico"
+            placeholder="Confirme el correo"
+            autocomplete="email"
+          />
+          @if (errorRequerido(contactoForm, "confirmarCorreoElectronico")) {
+            <mat-error>Este campo es obligatorio.</mat-error>
+          }
+          @if (errorCampo(contactoForm, "confirmarCorreoElectronico", "email")) {
+            <mat-error>Ingrese un correo electrónico válido.</mat-error>
+          }
+          @if (errorCoinciden(contactoForm, "confirmarCorreoElectronico")) {
+            <mat-error>Los correos electrónicos no coinciden.</mat-error>
+          }
+        </mat-form-field>
+      </div>
+
+      <div class="campo">
+        <label class="campo__etiqueta" for="telefonoCelular">
+          <span>Teléfono Celular / Móvil <b aria-hidden="true">*</b></span>
+        </label>
+        <mat-form-field appearance="outline">
+          <mat-icon matPrefix aria-hidden="true">smartphone</mat-icon>
+          <input
+            matInput
+            id="telefonoCelular"
+            type="tel"
+            formControlName="telefonoCelular"
+            placeholder="Ej. 3124567890"
+            autocomplete="tel"
+          />
+          @if (errorRequerido(contactoForm, "telefonoCelular")) {
+            <mat-error>Este campo es obligatorio.</mat-error>
+          }
+          @if (errorCampo(contactoForm, "telefonoCelular", "pattern")) {
+            <mat-error>El número de celular no tiene un formato válido.</mat-error>
+          }
+        </mat-form-field>
+      </div>
+
+      <div class="campo">
+        <label class="campo__etiqueta" for="otroContacto">
+          <span>Otro Contacto (Móvil / Fijo) <b aria-hidden="true">*</b></span>
+        </label>
+        <mat-form-field appearance="outline">
+          <mat-icon matPrefix aria-hidden="true">call</mat-icon>
+          <input
+            matInput
+            id="otroContacto"
+            type="tel"
+            formControlName="otroContacto"
+            placeholder="Ej. 6013239300"
+            autocomplete="tel"
+          />
+          @if (errorRequerido(contactoForm, "otroContacto")) {
+            <mat-error>Este campo es obligatorio.</mat-error>
+          }
+          @if (errorCampo(contactoForm, "otroContacto", "pattern")) {
+            <mat-error>El número de contacto no tiene un formato válido.</mat-error>
+          }
+        </mat-form-field>
+      </div>
+
+      <div class="campo">
+        <label class="campo__etiqueta" for="extensionTelefonica">
+          <span>Extensión Telefónica</span>
+        </label>
+        <mat-form-field appearance="outline">
+          <input
+            matInput
+            id="extensionTelefonica"
+            type="text"
+            formControlName="extensionTelefonica"
+            placeholder="Ej. 1420"
+            inputmode="numeric"
+          />
+        </mat-form-field>
+      </div>
+
+      <div class="campo">
+        <label class="campo__etiqueta" for="sitioWebPortafolio">
+          <span>Sitio Web / Portafolio Profesional</span>
+        </label>
+        <mat-form-field appearance="outline">
+          <mat-icon matPrefix aria-hidden="true">language</mat-icon>
+          <input
+            matInput
+            id="sitioWebPortafolio"
+            type="url"
+            formControlName="sitioWebPortafolio"
+            placeholder="https://carlosgonzalez.udistrital.edu.co"
+          />
+          @if (errorCampo(contactoForm, "sitioWebPortafolio", "pattern")) {
+            <mat-error>Ingrese una URL válida.</mat-error>
+          }
+        </mat-form-field>
+      </div>
+
+      <div class="campo">
+        <label class="campo__etiqueta" for="contactoEmergencia">
+          <span>Contacto de Emergencia</span>
+        </label>
+        <mat-form-field appearance="outline">
+          <mat-icon matPrefix aria-hidden="true">emergency</mat-icon>
+          <input
+            matInput
+            id="contactoEmergencia"
+            type="text"
+            formControlName="contactoEmergencia"
+            placeholder="Nombre completo del contacto"
+          />
+        </mat-form-field>
+      </div>
+
+      <div class="campo">
+        <label class="campo__etiqueta" for="telefonoContactoEmergencia">
+          <span>Teléfono Contacto Emergencia</span>
+        </label>
+        <mat-form-field appearance="outline">
+          <mat-icon matPrefix aria-hidden="true">phone_in_talk</mat-icon>
+          <input
+            matInput
+            id="telefonoContactoEmergencia"
+            type="tel"
+            formControlName="telefonoContactoEmergencia"
+            placeholder="Ej. 3158901234"
+          />
+        </mat-form-field>
+      </div>
+    </div>
+
+    @if (contactosMid.length > 0) {
+      <section aria-label="Contactos consultados en el MID">
+        <h4>Contactos registrados en el MID</h4>
+        <ul>
+          @for (contacto of contactosMid; track $index) {
+            <li>
+              <strong>{{ contacto.NombreContacto || "Contacto MID" }}</strong>
+              @if (contacto.TipoCanalContactoId !== undefined) {
+                <span>Canal ID: {{ contacto.TipoCanalContactoId }}.</span>
+              }
+              @if (contacto.ValorEspecifico) {
+                <span>Valor: {{ contacto.ValorEspecifico }}.</span>
+              }
+              @if (contacto.Proposito) {
+                <span>Propósito: {{ contacto.Proposito }}.</span>
+              }
+              @if (contacto.Extension) {
+                <span>Extensión: {{ contacto.Extension }}.</span>
+              }
+            </li>
+          }
+        </ul>
+      </section>
+    }
+  </plantilla-tarjeta-contenedora>
+</div>
+
+<ng-template #estadoLista let-lista let-clave="clave">
+  @if (lista.cargando) {
+    <span class="campo__ayuda">Cargando opciones…</span>
+  } @else if (lista.error) {
+    <span class="campo__fallo" role="alert">
+      <mat-icon aria-hidden="true">error</mat-icon>
+      {{ lista.error }}
+      <button
+        type="button"
+        class="campo__reintentar"
+        (click)="reintentar(clave)"
+      >
+        Reintentar
+      </button>
+    </span>
+  }
+</ng-template>

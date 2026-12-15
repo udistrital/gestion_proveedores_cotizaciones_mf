@@ -1,0 +1,343 @@
+@use "src/app/shared/styles/tokens" as t;
+@use "src/app/shared/styles/paso-asistente" as paso-asistente;
+
+@include paso-asistente.styles;
+
+:host {
+  display: block;
+}
+
+.paso-4 {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+/* ── 01. Actividad económica (CIIU) ─────────────────────────────────────── */
+.ciiu,
+.portafolio {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.ciiu__cabecera h3,
+.portafolio__cabecera h3 {
+  margin: 0;
+  color: var(--agora-primary);
+  font-size: t.$fuente-xl;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.ciiu__cabecera p,
+.portafolio__cabecera p {
+  margin: 0.25rem 0 0;
+  color: var(--agora-text-muted);
+  font-size: t.$fuente-sm;
+  line-height: 1.5;
+}
+
+.ciiu__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+.ciiu__card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--agora-borde-tarjeta);
+  border-radius: var(--agora-radio-md);
+  background: var(--agora-superficie-neutra);
+}
+
+.ciiu__badge {
+  align-self: flex-start;
+  padding: 0.125rem 0.5rem;
+  border: 1px solid var(--agora-borde-tarjeta);
+  border-radius: 999px;
+  background: var(--agora-surface);
+  color: var(--agora-texto-neutro);
+  font-size: t.$fuente-xs;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.ciiu__badge--principal {
+  border-color: var(--agora-primary);
+  background: var(--agora-primary-light);
+  color: var(--agora-primary-dark);
+}
+
+.ciiu__card h4 {
+  margin: 0;
+  color: var(--agora-text);
+  font-size: t.$fuente-lg;
+  font-weight: 700;
+}
+
+.ciiu__card p {
+  margin: 0.25rem 0 0;
+  color: var(--agora-text-muted);
+  font-size: t.$fuente-sm;
+  line-height: 1.5;
+}
+
+.ciiu__card--principal {
+  border-color: var(--agora-primary);
+  background: var(--agora-primary-light);
+}
+
+.ciiu__card-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+/* Píldora "Principal": mismo lenguaje visual que los radios del paso 2. */
+.ciiu__principal {
+  display: inline-flex;
+  flex: 1 1 auto;
+  overflow: hidden;
+  min-width: 7rem;
+  border: 1px solid var(--agora-borde-control);
+  border-radius: var(--agora-radio-md);
+  background: var(--agora-surface);
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.ciiu__principal:hover {
+  border-color: var(--agora-borde-fuerte);
+  background: var(--agora-resalte-neutro);
+}
+
+.ciiu__principal--activo {
+  border-color: var(--agora-primary);
+  background: var(--agora-primary-light);
+  box-shadow: inset 0 0 0 1px var(--agora-primary);
+}
+
+.ciiu__principal .mat-mdc-radio-button {
+  display: flex;
+  width: 100%;
+}
+
+.ciiu__retirar {
+  flex: 0 0 auto;
+}
+
+.ciiu__agregar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.ciiu__agregar-boton {
+  min-height: 3rem;
+}
+
+.ciiu__lista {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.ciiu__lista-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.ciiu__lista-cabecera h4 {
+  margin: 0;
+  color: var(--agora-text);
+  font-size: t.$fuente-md;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.ciiu__lista-cabecera span {
+  color: var(--agora-text-muted);
+  font-size: t.$fuente-sm;
+  font-weight: 600;
+}
+
+.ciiu__vacio {
+  margin: 0;
+  padding: 0.75rem 0.875rem;
+  border: 1px dashed var(--agora-borde-control);
+  border-radius: var(--agora-radio-md);
+  background: var(--agora-superficie-neutra);
+  color: var(--agora-text-muted);
+  font-size: t.$fuente-sm;
+  line-height: 1.5;
+}
+
+.ciiu__estado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 0.875rem;
+  border: 1px solid var(--agora-borde-tarjeta);
+  border-radius: var(--agora-radio-md);
+  background: var(--agora-superficie-neutra);
+  color: var(--agora-text-muted);
+  font-size: t.$fuente-sm;
+}
+
+.ciiu__estado--error {
+  border-color: var(--agora-error-border);
+  background: var(--agora-error-surface);
+  color: var(--agora-error);
+}
+
+.ciiu__estado--error mat-icon {
+  color: var(--agora-error);
+}
+
+.ciiu__anuncio {
+  min-height: 1rem;
+  margin: 0;
+  color: var(--agora-success);
+  font-size: t.$fuente-xs;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+@media (min-width: t.$bp-lg) {
+  .ciiu__agregar {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
+/* ── 02. Portafolio ─────────────────────────────────────────────────────── */
+.portafolio .campo__etiqueta {
+  margin: 0;
+  margin-bottom: .25rem;
+  color: var(--agora-text);
+  font-size: t.$fuente-xs;
+  font-weight: 700;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+
+/* ── 03. Consentimiento ─────────────────────────────────────────────────── */
+.consentimiento {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--agora-borde-tarjeta);
+  border-radius: var(--agora-radio-lg);
+  background: var(--agora-superficie-neutra);
+}
+
+.consentimiento__icono {
+  display: flex;
+  flex: 0 0 2.5rem;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 1px solid var(--agora-borde-tarjeta);
+  border-radius: var(--agora-radio-md);
+  background: var(--agora-surface);
+  color: var(--agora-primary);
+}
+
+.consentimiento__icono mat-icon {
+  width: 1.375rem;
+  height: 1.375rem;
+  font-size: 1.375rem;
+}
+
+.consentimiento__textos {
+  flex: 1 1 20rem;
+  min-width: 0;
+}
+
+.consentimiento__textos h3 {
+  margin: 0;
+  color: var(--agora-text);
+  font-size: t.$fuente-xl;
+  font-weight: 700;
+}
+
+.consentimiento__textos p {
+  margin: 0.375rem 0 0;
+  color: var(--agora-text-muted);
+  font-size: t.$fuente-lg;
+  line-height: 1.55;
+}
+
+.consentimiento__politica {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin-top: 0.75rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--agora-primary);
+  font: inherit;
+  font-size: t.$fuente-sm;
+  font-weight: 700;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+  transition: color 0.3s ease;
+}
+
+.consentimiento__politica:hover {
+  color: var(--agora-primary-dark);
+}
+
+.consentimiento__politica mat-icon {
+  width: 1rem;
+  height: 1rem;
+  font-size: 1rem;
+}
+
+.consentimiento__toggle {
+  flex: 0 0 auto;
+  align-self: center;
+  padding: 0.625rem 0.875rem;
+  border: 1px solid var(--agora-borde-control);
+  border-radius: var(--agora-radio-md);
+  background: var(--agora-surface);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+@media (min-width: t.$bp-lg) {
+  .ciiu__grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: t.$bp-sm) {
+  .consentimiento {
+    padding: 0.875rem;
+  }
+
+  .consentimiento__toggle {
+    width: 100%;
+    align-self: stretch;
+  }
+}

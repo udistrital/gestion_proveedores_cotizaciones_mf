@@ -1,0 +1,146 @@
+<plantilla-pagina-contenedora
+  [icon]="'corporate_fare'"
+  [title]="'Registro Único de Persona Jurídica'"
+  [breadcrumb]="'<p>Gestión de Proveedores > Registro > <b>Formulario de Persona Jurídica</b></p>'"
+  [mostrarBotonRegresar]="true"
+  (regresar)="regresarARegistroInicial()"
+>
+
+  @if (registroCompletado && resumenRadicacion) {
+    @if (esConstanciaEjemplo) {
+      <div class="aviso-ejemplo" role="status">
+        <mat-icon aria-hidden="true">science</mat-icon>
+        <div class="aviso-ejemplo__texto">
+          <strong>Vista previa con datos de ejemplo</strong>
+          <span>
+            Esta constancia no corresponde a un registro real y no se envió
+            nada al MID.
+          </span>
+        </div>
+        <button
+          class="aviso-ejemplo__volver"
+          type="button"
+          (click)="volverDesdeConstancia()"
+        >
+          Volver al formulario
+        </button>
+      </div>
+    }
+
+    <div class="stepper-container">
+      <stepper-visual
+        [label]="'Registro de Persona Jurídica completado'"
+        [pasos]="pasosStepperExito"
+        [pasoActual]="pasos.length"
+        [pasoAlcanzado]="0"
+      ></stepper-visual>
+    </div>
+
+    <section
+      class="contenido-pasos contenido-pasos--exito"
+      aria-label="Constancia de radicación"
+    >
+      <app-registro-persona-natural-exito
+        [resumen]="resumenRadicacion"
+        etiquetaDocumento="NIT"
+        (volverInicio)="volverDesdeConstancia()"
+      ></app-registro-persona-natural-exito>
+    </section>
+  } @else {
+    <div class="stepper-container">
+      <stepper-visual
+        [label]="'Progreso del registro de persona jurídica'"
+        [pasos]="pasos"
+        [pasoActual]="pasoActual"
+        (pasoActualChange)="irAlPaso($event)"
+      ></stepper-visual>
+    </div>
+
+    <section class="contenido-pasos" aria-label="Información del registro">
+      <registro-persona-juridica-estado-catalogos
+        class="formulario-material"
+        [cargando]="cargandoCatalogos"
+        [error]="errorCatalogos"
+        [sinRegistros]="catalogosSinRegistros"
+        (reintentar)="reintentarCatalogos()"
+      ></registro-persona-juridica-estado-catalogos>
+      @switch (pasoActual) {
+        @case (1) {
+          <registro-persona-juridica-paso-1
+            [(formulario)]="formulario"
+            [catalogos]="catalogos"
+            [contactosMid]="contactosMid"
+            [pais]="pais"
+            [paises]="paises"
+            [departamentos]="departamentos"
+            [ciudades]="ciudadesDomicilio"
+            [departamentosOrigen]="departamentosOrigen"
+            [ciudadesOrigen]="ciudadesOrigen"
+            [cargandoDepartamentos]="cargandoDepartamentos"
+            [cargandoCiudades]="cargandoCiudadesDomicilio"
+            [cargandoDepartamentosOrigen]="cargandoDepartamentosOrigen"
+            [cargandoCiudadesOrigen]="cargandoCiudadesOrigen"
+            [errorDepartamentos]="errorDepartamentos"
+            [errorCiudades]="errorCiudadesDomicilio"
+            [errorDepartamentosOrigen]="errorDepartamentosOrigen"
+            [errorCiudadesOrigen]="errorCiudadesOrigen"
+            (reintentarDepartamentos)="reintentarCargaDepartamentos()"
+            (reintentarCiudades)="reintentarCiudadesDomicilio()"
+          ></registro-persona-juridica-paso-1>
+        }
+        @case (2) {
+          <registro-persona-juridica-paso-2
+            [(formulario)]="formulario"
+            [catalogos]="catalogos"
+            [cuentasBancariasMid]="cuentasBancariasMid"
+          ></registro-persona-juridica-paso-2>
+        }
+        @case (3) {
+          <registro-persona-juridica-paso-3
+            [(formulario)]="formulario"
+            [documentosService]="documentosRegistroService"
+          ></registro-persona-juridica-paso-3>
+        }
+        @case (4) {
+          <registro-persona-juridica-paso-4
+            [(formulario)]="formulario"
+            [catalogoCiiu]="catalogoCiiu"
+            [cargandoCiiu]="cargandoCiiu"
+            [errorCiiu]="errorCiiu"
+            (reintentarCiiu)="reintentarCiiu()"
+          ></registro-persona-juridica-paso-4>
+
+          <!-- TEMPORAL: acceso directo a la constancia con datos de ejemplo. -->
+          <div class="vista-previa">
+            <button
+              class="vista-previa__boton"
+              type="button"
+              (click)="verConstanciaEjemplo()"
+            >
+              <mat-icon aria-hidden="true">visibility</mat-icon>
+              Ver constancia de ejemplo
+            </button>
+            <span class="vista-previa__nota">
+              Abre la constancia con datos de ejemplo, sin enviar el registro.
+            </span>
+          </div>
+        }
+      }
+    </section>
+
+    <barra-acciones-formulario
+      [mostrarRegreso]="pasoActual > 1"
+      [esUltimoPaso]="pasoActual === pasos.length"
+      [estadoMensaje]="estadoMensaje"
+      [estadoDetalle]="estadoDetalle"
+      [mostrarGuardar]="false"
+      [deshabilitarContinuar]="guardando || (envioIndeterminado && !reconciliacionContratoDisponible)"
+      tituloFinal="Guardar paso"
+      iconoFinal="draw"
+      (regreso)="regresar()"
+      (continuar)="continuar()"
+      (finalizar)="finalizar()"
+    ></barra-acciones-formulario>
+  }
+
+</plantilla-pagina-contenedora>

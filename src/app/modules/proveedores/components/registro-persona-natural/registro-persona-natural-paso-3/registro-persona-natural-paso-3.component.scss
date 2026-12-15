@@ -1,0 +1,256 @@
+@use "src/app/shared/styles/tokens" as t;
+@use "src/app/shared/styles/paso-asistente" as paso-asistente;
+
+@include paso-asistente.styles;
+
+:host {
+  display: block;
+}
+
+.paso-3 {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+/* ── Condición de declarante (fuente: paso 1) ───────────────────────────── */
+.declarante {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--agora-borde-tarjeta);
+  border-radius: var(--agora-radio-md);
+  background: var(--agora-superficie-neutra);
+}
+
+.declarante__info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.declarante__etiqueta {
+  color: var(--agora-texto-neutro);
+  font-size: t.$fuente-xs;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.declarante__valor {
+  color: var(--agora-text);
+  font-size: t.$fuente-lg;
+  font-weight: 700;
+}
+
+.declarante__nota {
+  color: var(--agora-text-muted);
+  font-size: t.$fuente-xs;
+  line-height: 1.4;
+}
+
+.declarante__cambiar {
+  flex: 0 0 auto;
+}
+
+/* ── Documento cargado / vacío ──────────────────────────────────────────── */
+.documento {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.875rem 1rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--agora-borde-tarjeta);
+  border-radius: var(--agora-radio-md);
+  background: var(--agora-surface);
+}
+
+.documento--vacio {
+  border-style: dashed;
+  background: var(--agora-superficie-neutra);
+}
+
+.documento__icono {
+  display: flex;
+  flex: 0 0 2.5rem;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 1px solid var(--agora-borde-tarjeta);
+  border-radius: var(--agora-radio-md);
+  background: var(--agora-surface);
+  color: var(--agora-primary);
+}
+
+.documento__icono mat-icon {
+  width: 1.375rem;
+  height: 1.375rem;
+  font-size: 1.375rem;
+}
+
+.documento__textos {
+  display: flex;
+  flex: 1 1 14rem;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.documento__textos strong {
+  overflow: hidden;
+  color: var(--agora-text);
+  font-size: t.$fuente-lg;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.documento__textos span {
+  color: var(--agora-text-muted);
+  font-size: t.$fuente-sm;
+  line-height: 1.4;
+}
+
+.documento__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.documento__boton {
+  cursor: pointer;
+}
+
+.documento__error {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin: 0.5rem 0 0;
+  color: var(--agora-error);
+  font-size: t.$fuente-sm;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.documento__error mat-icon {
+  width: 1rem;
+  height: 1rem;
+  font-size: 1rem;
+}
+
+/* ── RUP ────────────────────────────────────────────────────────────────── */
+.rup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+}
+
+.rup__toggle {
+  font-weight: 600;
+}
+
+/* ── Nota informativa ───────────────────────────────────────────────────── */
+.nota {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0 1.5rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--agora-info-border);
+  border-radius: var(--agora-radio-md);
+  background: var(--agora-info-surface);
+  color: var(--agora-info);
+  font-size: t.$fuente-sm;
+  line-height: 1.5;
+}
+
+.nota mat-icon {
+  flex: 0 0 auto;
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.125rem;
+  font-size: 1rem;
+}
+
+@media (max-width: t.$bp-sm) {
+  .declarante {
+    align-items: flex-start;
+  }
+
+  .declarante__cambiar {
+    width: 100%;
+  }
+
+  .documento__acciones,
+  .documento__acciones > *,
+  .documento__boton--principal {
+    width: 100%;
+  }
+
+  .documento__textos strong {
+    white-space: normal;
+  }
+}
+
+/* ── Estado de carga en el gestor documental ────────────────────────────── */
+.documento__estado {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.5rem 0 0;
+  color: var(--agora-text-muted);
+  font-size: t.$fuente-sm;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.documento__estado mat-progress-spinner {
+  flex: 0 0 auto;
+  --mat-progress-spinner-active-indicator-color: var(--agora-primary);
+}
+
+.documento__fallo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-top: 0.5rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--agora-error-border);
+  border-radius: var(--agora-radio-md);
+  background: var(--agora-error-surface);
+  color: var(--agora-error);
+  font-size: t.$fuente-sm;
+  line-height: 1.4;
+}
+
+.documento__fallo > span {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.documento__fallo mat-icon {
+  flex: 0 0 auto;
+  width: 1.1rem;
+  height: 1.1rem;
+  font-size: 1.1rem;
+}
+
+.documento__fallo-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+@media (max-width: t.$bp-sm) {
+  .documento__fallo-acciones,
+  .documento__fallo-acciones > * {
+    width: 100%;
+  }
+}

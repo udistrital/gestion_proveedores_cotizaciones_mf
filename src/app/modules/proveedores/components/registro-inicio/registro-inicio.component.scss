@@ -1,0 +1,203 @@
+@use 'src/app/shared/styles/tokens' as t;
+
+.rp-contenedor {
+  max-width: 1000px;
+  display: flex;
+  margin: 0 auto;
+  justify-content: center;
+  align-items: center;
+}
+
+.rp-tarjeta {
+  max-width: 1000px;
+  background-color: var(--agora-surface);
+  box-shadow: var(--agora-sombra-tarjeta);
+  overflow: hidden;
+}
+
+.rp-tarjeta-banda {
+  background-color: color-mix(in srgb, var(--agora-text-muted) 5%, var(--agora-surface));
+  border-bottom: 1px solid color-mix(in srgb, var(--agora-border-strong) 30%, transparent);
+}
+
+.rp-banda-icono {
+  width: 48px;
+  height: 48px;
+  background-color: var(--agora-primary);
+  color: var(--agora-on-primary);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+.rp-ico-banda {
+  font-size: 28px;
+  width: 28px;
+  height: 28px;
+}
+
+.rp-banda-texto {
+  min-width: 0;
+}
+
+.rp-banda-titulos h2 {
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--agora-primary-dark);
+}
+
+.rp-badge {
+  padding: 3px 8px;
+  border-radius: 12px;
+  background-color: var(--agora-primary);
+  color: var(--agora-on-primary);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.rp-banda-texto p {
+  font-size: 14px;
+  line-height: 1.625;
+  font-weight: 400;
+  color: var(--agora-text-muted);
+}
+
+.rp-tarjeta-cuerpo {
+  padding: 16px;
+}
+
+@media (min-width: t.$bp-xl) {
+  .rp-tarjeta-cuerpo {
+    padding: 32px;
+  }
+}
+
+.rp-alerta {
+  gap: 14px;
+  padding: 16px;
+  background-color: var(--agora-warning-surface);
+  border: 1px solid var(--agora-warning-border);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.rp-alerta-icono {
+  margin-top: 2px;
+  font-size: 26px;
+  width: 26px;
+  height: 26px;
+  color: var(--agora-warning);
+}
+
+.rp-alerta-titulo {
+  font-size: 13px;
+  line-height: 1.25;
+  color: var(--agora-warning-text);
+}
+
+.rp-alerta-texto {
+  font-size: 12px;
+  line-height: 1.625;
+  color: var(--agora-warning-text);
+}
+
+.rp-alerta--bloqueo {
+  background-color: var(--agora-error-surface);
+  border-color: var(--agora-error-border);
+}
+
+.rp-alerta--bloqueo .rp-alerta-icono {
+  color: var(--agora-error);
+}
+
+.rp-alerta--bloqueo .rp-alerta-titulo {
+  color: var(--agora-error);
+}
+
+.rp-alerta--bloqueo .rp-alerta-texto {
+  color: var(--agora-error);
+}
+
+.rp-grupo {
+  min-width: 0;
+}
+
+.rp-grupo-leyenda {
+  font-size: 13px;
+  line-height: 18px;
+  letter-spacing: 0.05em;
+  color: var(--agora-primary-dark);
+}
+
+.rp-ico-leyenda {
+  font-size: 20px;
+  width: 20px;
+  height: 20px;
+  color: var(--agora-primary);
+}
+
+.rp-obligatorio-leyenda {
+  font-size: 20px;
+  transform: translate(-6px, -6px);
+}
+
+.rp-tarjeta-pie {
+  padding: 16px;
+  background-color: color-mix(in srgb, var(--agora-text-muted) 5%, var(--agora-surface));
+  border-top: 1px solid color-mix(in srgb, var(--agora-border-strong) 30%, transparent);
+}
+
+@media (min-width: t.$bp-xl) {
+  .rp-tarjeta-pie {
+    padding-inline: 32px;
+  }
+}
+
+.rp-btn-continuar {
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 24px;
+  color: var(--agora-on-primary);
+  background-color: var(--agora-primary);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.1);
+  transition: .3s ease all;
+}
+
+.rp-btn-continuar:hover {
+  background-color: var(--agora-primary-dark);
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.1);
+}
+
+.rp-btn-continuar:active {
+  transform: scale(0.98);
+}
+
+.rp-btn-continuar:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--agora-primary) 45%, transparent);
+  outline-offset: 2px;
+}
+
+.rp-btn-continuar:disabled {
+  color: color-mix(in srgb, var(--agora-primary-dark) 40%, var(--agora-surface));
+  background-color: color-mix(in srgb, var(--agora-primary-dark) 18%, var(--agora-surface));
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.rp-btn-continuar .rp-ico-continuar {
+  font-size: 20px;
+  width: 20px;
+  height: 20px;
+  transition: transform 0.2s ease-in-out;
+}
+
+.rp-btn-continuar:hover .rp-ico-continuar {
+  transform: translateX(3px);
+}
+
+@media (min-width: t.$bp-xs) {
+  .rp-btn-continuar {
+    width: auto;
+  }
+}
